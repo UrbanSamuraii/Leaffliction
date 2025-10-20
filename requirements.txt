@@ -1,0 +1,13 @@
+numpy
+pillow
+matplotlib
+scikit-image
+tqdm
+click
+pyyaml
+rich
+scikit-learn
+opencv-python-headless
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
