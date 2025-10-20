@@ -1,5 +1,7 @@
 # --- paths ---
 SHELL := /bin/bash
+DC := docker compose
+SVC := leaffliction
 python := python3
 PIP=pip
 SRC_DIR := .
@@ -21,6 +23,21 @@ help:
 	@echo "  clean:      Remove the cache files"
 	@echo "  re:         Reinstall the project"
 	@echo "  phony:      Run the phony targets"
+
+help_docker:
+	@echo "Targets:"
+	@echo "  make up:     build & run container"
+	@echo "  make sh:     open shell unside container"
+	@echo "  make down:   stop & remove container"
+
+up:
+	$(DC) up -d --build
+
+sh:
+	$(DC) exec $(SVC) bash
+
+down:
+	$(DC) down
 
 fclean: clean
 	rm -rf bin/ include/ lib/ lib64 pyvenv.cfg share/ etc/ $(VENV_DIR)
