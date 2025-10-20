@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+*.tmp
+*.swp
+*.swo
+*.DS_Store
+
+# Virtual env
+.venv/
+env/
+venv/
+
+# Editor / IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# Data
+data/
+!data/.gitkeep
+
+# Outputs / Models
+outputs/
+models/
+*.joblib
+*.pkl
+*.zip
+*.tar
+*.gz
+
+# OS
+Thumbs.db
+ehthumbs.db
+Icon?
+
+# Notebooks ???
+*.ipynb_checkpoints/
+
+# Lint / cache
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Docker
+*.pid
+*.sock
+# .dockerignore

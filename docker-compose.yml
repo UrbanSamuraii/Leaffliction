@@ -1,0 +1,8 @@
+version: "3.9"
+services:
+  leaffliction:
+    build: .
+    volumes:
+      - .:/app
+    working_dir: /app
+    tty: true
