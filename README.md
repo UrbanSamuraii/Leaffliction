@@ -44,7 +44,7 @@ make separator #для остальных файлов надо дописыва
 ---
 <br>
 
-### Запуск через обыный терминал, но открытие файла `docker`
+### Запуск через обыный терминал, но открытие файла через `docker`
 `ps` пока нам это не нужно
 ```bash
 make drun CMD='python3 srcs/cli/separator.py leaves/image'
