@@ -20,6 +20,8 @@ venv/
 *.code-workspace
 
 # Data
+images/
+leaves.zip
 data/
 !data/.gitkeep
 
