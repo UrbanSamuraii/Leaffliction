@@ -87,7 +87,7 @@ for epoch in range(num_epochs):
         optimizer.step()
         running_loss += loss.item() * images.size(0)
         
-        if batch_idx % 5 == 0 or batch_idx == len(train_loader):
+        if batch_idx % 10 == 0 or batch_idx == len(train_loader):
             print(f"  Batch {batch_idx}/{len(train_loader)} - Current Loss: {loss.item():.4f}")
     
     epoch_loss = running_loss / len(train_dataset)

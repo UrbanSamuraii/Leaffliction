@@ -6,7 +6,7 @@ from pathlib import Path
 base_dir = Path("../../leaves/images")  # original images
 train_dir = Path("../../leaves/train")
 val_dir = Path("../../leaves/val")
-split_ratio = 0.8  # 80% train, 20% val
+split_ratio = 0.9  # 80% train, 20% val
 image_ext = ".JPG"
 
 # --- CREATE TARGET DIRECTORIES ---
@@ -46,5 +46,5 @@ for class_name, images in images_by_class.items():
         shutil.copy(img_path, val_dir / class_name / img_path.name)
         val_count += 1
 
-print(f"\n✅ Done! {train_count} training and {val_count} validation images created.")
+print(f"\nDone! {train_count} training and {val_count} validation images created.")
 print(f"Saved in:\n - {train_dir}\n - {val_dir}")
