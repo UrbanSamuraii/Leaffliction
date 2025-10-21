@@ -54,3 +54,6 @@ build/
 *.pid
 *.sock
 # .dockerignore
+
+leaves
+srcs/leaffliction/leaf_classifier*
