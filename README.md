@@ -1,28 +1,57 @@
 # Leaffliction
 Проект по распознаванию болезней листьев (42, Leaffliction).  
+<br>
 
 ## Установка (без Docker)
 ```bash
 make install
+source ~/.bashrc #эта команда перезапускает терминал, иначе не заработает норминет
 make data
 # скачает leaves.zip и распакует (./image)
 ```
+<br>
+
+### Установка norminette_python
+Установка норминет уже есть в `make install`, но если НЕ нужно переустанавливать все библиотеки, то выполни команду:
+```bash
+make lint-install
+source ~/.bashrc
+```
+
+## Проверка, что установлен `flake8`
+```bash
+norminette_python --version
+```
+## Проверить `norminette_python`
+```bash
+norminette_python
+```
+or
+```bash
+make lint-check 
+```
+---
+<br>
+
 ## Использование без докера
 ```bash
 make start #запустит main
 ```
 ```bash
-make separator
+make separator #для остальных файлов надо дописывать доп правила по запуску в makefile
 ```
-это тоже самое что выше separator (python3 srcs/cli/separator.py leaves/image)
+##### для примера: `python3 srcs/cli/separator.py leaves/image` -> это тоже самое, что выше [make separator]
+---
+<br>
 
-## Запуск отдельных с докером
+### Запуск через обыный терминал, но открытие файла `docker`
+`ps` пока нам это не нужно
 ```bash
 make drun CMD='python3 srcs/cli/separator.py leaves/image'
 make drun CMD='python3 srcs/cli/Distribution.py leaves/image/'
 make drun CMD='python3 srcs/cli/Augmentation.py "leaves/image/apple_healthy/image (1).JPG"'
 ```
-#TODO: как запустить train.py c докером пока не разобралась или без него
+#TODO: как запустить train.py c докером? - отложено на неограниченное время
 
 <br>
 

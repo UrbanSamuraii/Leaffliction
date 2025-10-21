@@ -4,7 +4,7 @@ SVC := leaffliction
 
 PY := python3
 PIP=pip
-SRC_DIR := .
+SRC_DIR := ./srcs
 VENV=.venv
 ACTIVATE=. $(VENV)/bin/activate;
 
@@ -13,6 +13,9 @@ ASSET_URL := https://cdn.intra.42.fr/document/document/17547/leaves.zip
 DATA_ZIP := leaves.zip
 DATA_DIR := leaves
 AUG_DIR := augmented_directory
+
+BLUE=\033[1;36m
+WHILE=\033[0m
 
 help:
 	@echo "Usage:"
@@ -50,12 +53,28 @@ venv:
 
 install: venv
 	@$(ACTIVATE) $(PIP) install -U pip && $(PIP) install -r requirements.txt
+	@$(MAKE) lint-install
 
 start:
 	@$(ACTIVATE) $(PY) srcs/main.py
 
 freeze:
 	@$(ACTIVATE) $(PIP) freeze > requirements.txt
+
+# ---------------- LINT ----------------
+
+lint-install:
+	@$(ACTIVATE) $(PIP) install flake8
+	@if ! grep -q "alias norminette_python=" ~/.bashrc; then \
+		echo "alias norminette_python='$(VENV)/bin/flake8 $(SRC_DIR)'" >> ~/.bashrc; \
+		echo "flake8 installed and alias 'norminette_python' added to ~/.bashrc"; \
+	else \
+		echo "flake8 already installed and alias exists."; \
+	fi
+	@echo -e "Reload your shell or run: $(BLUE)source ~/.bashrc$(WHILE)"
+
+lint-check:
+	@$(ACTIVATE) $(VENV)/bin/flake8 $(SRC_DIR) || true
 
 # ---------------- MODEL ----------------
 
@@ -81,11 +100,16 @@ drun:
 	$(DC) exec $(SVC) bash -lc "$(CMD)"
 
 clean:
-	find $(SRC_DIR) -type d -name "__pycache__" -prune -exec rm -rf {} \; || true
+	find . -type d -name "__pycache__" -prune -exec rm -rf {} \; || true
 
 fclean: clean
 	@rm -rf $(VENV) $(DATA_ZIP) $(DATA_DIR) $(AUG_DIR)
 
 re: fclean install
 
-.PHONY: help data venv install start freeze up sh down drun clean fclean re
+.PHONY: help \
+		data venv install start freeze \
+		lint-install lint-check \
+		separator \
+		up sh down drun \
+		clean fclean re
