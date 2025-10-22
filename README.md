@@ -7,7 +7,7 @@
 make install
 source ~/.bashrc #эта команда перезапускает терминал, иначе не заработает норминет
 make data
-# скачает leaves.zip и распакует (./image)
+# скачает leaves.zip и распакует в папки (./srcs/Apple ./srcs/Grape)
 ```
 <br>
 
@@ -15,7 +15,7 @@ make data
 Установка норминет уже есть в `make install`, но если НЕ нужно переустанавливать все библиотеки, то выполни команду:
 ```bash
 make lint-install
-source ~/.bashrc
+source ~/.bashrc # затем перезапустить терминал этой командой
 ```
 
 ## Проверка, что установлен `flake8`
@@ -35,12 +35,28 @@ make lint-check
 
 ## Использование без докера
 ```bash
-make start #запустит main
+make start #запустит main что работает
 ```
 ```bash
-make separator #для остальных файлов надо дописывать доп правила по запуску в makefile
+make separator
+make augmentation
+make train
+make predict IMG=srcs/test_images/Unit_test2/Grape_spot.JPG #предварительно установив папку test_images в srcs
+# IMG=srcs/test_images/Unit_test1/Apple_healthy1.JPG
+# IMG=srcs/test_images/Unit_test1/Apple_scab2.JPG
+# IMG=srcs/test_images/Unit_test1/Apple_rust3.JPG
+make dist  ROOT=./srcs/Apple
+# make dist ROOT=./srcs/augmented_directory SAVE=./srcs/out_charts --no-print-directory - не работает пока
 ```
-##### для примера: `python3 srcs/cli/separator.py leaves/image` -> это тоже самое, что выше [make separator]
+
+## Использование без makefile
+```bash
+source .venv/bin/activate
+python3 srcs/predict.py srcs/test_images/Unit_test2/Grape_spot.JPG
+```
+```bash
+deactivate # выйти
+```
 ---
 <br>
 
