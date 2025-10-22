@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+
 # TODO: работает пока только две папки Apple и Grape
 
 """
