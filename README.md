@@ -57,6 +57,15 @@ python3 srcs/predict.py srcs/test_images/Unit_test2/Grape_spot.JPG
 ```bash
 deactivate # выйти
 ```
+
+## (.venv)
+- `Distribution.py` находясь внутри папки `srcs`
+```bash
+./Distribution.py ./Apple
+./Distribution.py ./test_images/
+./Distribution.py ./Apple --save ./data/out_charts
+```
+
 ---
 <br>
 

@@ -124,17 +124,17 @@ train:
 predict:
 	@if [ -z "$(IMG)" ]; then \
 		echo "Usage: make predict IMG=srcs/test_images/Unit_test2/Grape_spot.JPG"; \
-		exit 1; \
+	else \
+		$(ACTIVATE) $(PY) srcs/predict.py $(IMG) || true; \
 	fi
-	@$(ACTIVATE) $(PY) srcs/predict.py $(IMG)
 
 dist:
 	@if [ -z "$(ROOT)" ]; then \
-		echo "Usage: make dist ROOT=./srcs/Apple"; \
-		echo "or ROOT=./srcs/augmented_directory SAVE=./srcs/out_charts --no-print-directory"; \
-		exit 1; \
+		echo "Usage: make dist ROOT=./srcs/<augmented_directory>"; \
+		echo "ex: ROOT=./srcs/Apple SAVE=./srcs/data/out_charts --no-print-directory"; \
+	else \
+		$(ACTIVATE) $(PY) srcs/Distribution.py $(ROOT) $(if $(SAVE),--save $(SAVE),) || true; \
 	fi
-	@$(ACTIVATE) $(PY) srcs/Distribution.py $(ROOT) $(if $(SAVE),--save $(SAVE),)
 
 # ---------------- DOCKER ----------------
 up:

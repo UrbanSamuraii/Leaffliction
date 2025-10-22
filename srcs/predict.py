@@ -7,7 +7,7 @@ import torch
 from torchvision import transforms, models
 
 
-CKPT = "srcs/data/leaf_classifier_cpu.pth"
+CKPT = Path("srcs/data/leaf_classifier_cpu.pth")
 
 tf = transforms.Compose([
     transforms.Resize((128, 128)),
@@ -24,11 +24,23 @@ def main():
 
     img_path = Path(sys.argv[1])
     if not img_path.is_file():
-        print(f"Not found: {img_path}")
+        print(f"[Error] Image not found: {img_path}")
         sys.exit(1)
 
-    ckpt = torch.load(CKPT, map_location="cpu")
-    classes = ckpt["classes"]
+    if not CKPT.is_file():
+        print(f"[Error] Model checkpoint not found: {CKPT}")
+        sys.exit(1)
+
+    try:
+        ckpt = torch.load(CKPT, map_location="cpu")
+    except Exception as e:
+        print(f"[Error] Failed to load checkpoint: {e}")
+        sys.exit(1)
+
+    classes = ckpt.get("classes")
+    if not classes:
+        print("[Error] Invalid checkpoint: missing 'classes'")
+        sys.exit(1)
 
     model = models.resnet18(weights=None)
     model.fc = torch.nn.Linear(model.fc.in_features, len(classes))
@@ -40,7 +52,7 @@ def main():
     with torch.no_grad():
         pred = model(x).argmax(1).item()
 
-    print(classes[pred])
+    print(f"Predicted class: {classes[pred]}")
 
 
 if __name__ == "__main__":
