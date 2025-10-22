@@ -10,9 +10,11 @@ ACTIVATE=. $(VENV)/bin/activate;
 
 # The URL to the dataset
 ASSET_URL := https://cdn.intra.42.fr/document/document/17547/leaves.zip
-DATA_ZIP := leaves.zip
-DATA_DIR := leaves
-AUG_DIR := augmented_directory
+DATA_ZIP  := leaves.zip
+TMP_DIR   := .tmp_leaves
+APPLE_DIR := $(SRC_DIR)/Apple
+GRAPE_DIR := $(SRC_DIR)/Grape
+AUG_DIR :=  $(SRC_DIR)/augmented_directory
 
 BLUE=\033[1;36m
 WHILE=\033[0m
@@ -20,15 +22,17 @@ WHILE=\033[0m
 help:
 	@echo "Usage:"
 	@echo "  make install      - install the project"
+	@echo "  make lint-check   - checking the norminette_python"
 	@echo
 	@echo "Dataset:"
-	@echo "  make data         - download and unzip the dataset -> ./$(DATA_DIR)"
+	@echo "  make data         - download and unzip the dataset -> ./Apple and ./Grape"
 	@echo
 	@echo "Local (sans Docker):"
 	@echo "  make start        - run the project"
 	@echo "  make clean        - remove the cache files (__pycache__)"
 	@echo "  make fclean       - remove the virtual env and the datasets"
 	@echo "  make re           - fclean + install"
+	@echo
 	@echo "Docker:"
 	@echo "  make up           - build & run container (detached)"
 	@echo "  make sh           - open bash inside a container"
@@ -37,14 +41,40 @@ help:
 	@echo
 
 # ---------------- DATA ----------------
+# скрипт сохраняющий images сразу в leaves
+# DATA_DIR := leaves
+# data:
+# 	@if [ ! -f "$(DATA_ZIP)" ]; then \
+# 		echo "downloading dataset..."; \
+# 		curl -L "$(ASSET_URL)" -o "$(DATA_ZIP)"; \
+# 	fi
+# 	@mkdir -p $(DATA_DIR)
+# 	@unzip -q -o "$(DATA_ZIP)" -d ./$(DATA_DIR)
+# 	@test -d "$(DATA_DIR)" && echo "dataset ready in ./$(DATA_DIR)"
+
 data:
 	@if [ ! -f "$(DATA_ZIP)" ]; then \
 		echo "downloading dataset..."; \
 		curl -L "$(ASSET_URL)" -o "$(DATA_ZIP)"; \
 	fi
-	@mkdir -p $(DATA_DIR)
-	@unzip -q -o "$(DATA_ZIP)" -d ./$(DATA_DIR)
-	@test -d "$(DATA_DIR)" && echo "dataset ready in ./$(DATA_DIR)"
+	@echo "preparing layout ./Apple and ./Grape..."
+	@rm -rf $(TMP_DIR)
+	@mkdir -p $(TMP_DIR) $(APPLE_DIR) $(GRAPE_DIR)
+	@unzip -q -o "$(DATA_ZIP)" -d $(TMP_DIR)
+	@IMAGES_DIR=$$(find "$(TMP_DIR)" -type d -name images -print -quit); \
+	if [ -z "$$IMAGES_DIR" ]; then \
+		echo "Error: images/ not found inside zip"; exit 1; \
+	fi; \
+	shopt -s nullglob; \
+	for d in "$$IMAGES_DIR"/Apple_*; do b=$${d##*/}; mv -f "$$d" "$(APPLE_DIR)/$$b"; done; \
+	for d in "$$IMAGES_DIR"/Grape_*; do b=$${d##*/}; mv -f "$$d" "$(GRAPE_DIR)/$$b"; done; \
+	shopt -u nullglob
+	@rm -rf $(TMP_DIR)
+	@echo "Done. Folders ready: ./Apple and ./Grape"
+
+data-clean:
+	@rm -rf $(APPLE_DIR) $(GRAPE_DIR) $(TMP_DIR)
+	@echo "removed ./Apple and ./Grape"
 
 # ---------------- LOCAL ----------------
 venv:
@@ -55,8 +85,10 @@ install: venv
 	@$(ACTIVATE) $(PIP) install -U pip && $(PIP) install -r requirements.txt
 	@$(MAKE) lint-install
 
+# start:
+# 	@$(ACTIVATE) $(PY) srcs/main.py
 start:
-	@$(ACTIVATE) $(PY) srcs/main.py
+	@$(ACTIVATE) streamlit run srcs/main.py --server.headless=true --server.port=8501
 
 freeze:
 	@$(ACTIVATE) $(PIP) freeze > requirements.txt
@@ -79,7 +111,30 @@ lint-check:
 # ---------------- MODEL ----------------
 
 separator:
-	$(PY) srcs/cli/separator.py ./$(DATA_DIR)/image
+	@$(ACTIVATE) $(PY) srcs/leaffliction/separator.py
+
+augmentation:
+	@$(ACTIVATE) $(PY) srcs/leaffliction/augmentation.py
+
+train:
+# for mac "/Applications/Python\ 3.11/Install\ Certificates.command" - в терминале, либо
+# 	@$(ACTIVATE) SSL_CERT_FILE=$$($(PY) -c 'import certifi; print(certifi.where())')
+	@$(ACTIVATE) $(PY) srcs/leaffliction/train.py
+
+predict:
+	@if [ -z "$(IMG)" ]; then \
+		echo "Usage: make predict IMG=srcs/test_images/Unit_test2/Grape_spot.JPG"; \
+		exit 1; \
+	fi
+	@$(ACTIVATE) $(PY) srcs/predict.py $(IMG)
+
+dist:
+	@if [ -z "$(ROOT)" ]; then \
+		echo "Usage: make dist ROOT=./srcs/Apple"; \
+		echo "or ROOT=./srcs/augmented_directory SAVE=./srcs/out_charts --no-print-directory"; \
+		exit 1; \
+	fi
+	@$(ACTIVATE) $(PY) srcs/Distribution.py $(ROOT) $(if $(SAVE),--save $(SAVE),)
 
 # ---------------- DOCKER ----------------
 up:
@@ -99,17 +154,20 @@ drun:
 	fi
 	$(DC) exec $(SVC) bash -lc "$(CMD)"
 
+# ---------------- GENERAL ----------------
 clean:
 	find . -type d -name "__pycache__" -prune -exec rm -rf {} \; || true
 
 fclean: clean
-	@rm -rf $(VENV) $(DATA_ZIP) $(DATA_DIR) $(AUG_DIR)
+	@rm -rf $(VENV) $(DATA_ZIP) $(AUG_DIR) \
+			$(SRC_DIR)/data
+	@$(MAKE) data-clean
 
 re: fclean install
 
 .PHONY: help \
 		data venv install start freeze \
 		lint-install lint-check \
-		separator \
+		separator augmentation train predict \
 		up sh down drun \
 		clean fclean re

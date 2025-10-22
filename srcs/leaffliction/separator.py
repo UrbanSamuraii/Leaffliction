@@ -3,18 +3,27 @@ import shutil
 from pathlib import Path
 
 # --- CONFIGURATION ---
-base_dir = Path("../../leaves/images")  # original images
-train_dir = Path("../../leaves/train")
-val_dir = Path("../../leaves/val")
+# base_dir = Path("../../leaves/images")  # original images
+# train_dir = Path("../../leaves/train")
+# val_dir = Path("../../leaves/val")
+BASE_DIRS = [Path("srcs/Apple"), Path("srcs/Grape")]
+train_dir = Path("srcs/data/train")
+val_dir   = Path("srcs/data/val")
 split_ratio = 0.9  # 80% train, 20% val
 image_ext = ".JPG"
+image_exts = {".jpg", ".jpeg", ".png", ".bmp", ".JPG", ".JPEG", ".PNG"}
 
 # --- CREATE TARGET DIRECTORIES ---
 train_dir.mkdir(parents=True, exist_ok=True)
 val_dir.mkdir(parents=True, exist_ok=True)
 
 # --- COLLECT ALL IMAGES RECURSIVELY ---
-all_images = list(base_dir.glob(f"**/*{image_ext}"))
+# all_images = list(base_dir.glob(f"**/*{image_ext}"))
+all_images = []
+for root in BASE_DIRS:
+    for p in root.rglob("*"):
+        if p.is_file() and p.suffix in image_exts:
+            all_images.append(p)
 print(f"Found {len(all_images)} images total.")
 
 # --- GROUP IMAGES BY CLASS (based on parent folder name) ---

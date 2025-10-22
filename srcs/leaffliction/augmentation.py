@@ -5,8 +5,8 @@ import torchvision.transforms.functional as F
 import shutil
 
 # --- CONFIGURATION ---
-train_dir = Path("../../leaves/train")           # original training data
-augmented_dir = Path("../../leaves/train_augmented")
+train_dir = Path("srcs/data/train")           # original training data
+augmented_dir = Path("srcs/data/train_augmented")
 augmented_dir.mkdir(parents=True, exist_ok=True)
 
 # --- RANDOM AUGMENTATION FUNCTION ---
