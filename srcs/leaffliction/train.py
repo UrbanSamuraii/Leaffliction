@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -9,12 +10,12 @@ from collections import defaultdict
 # AH 1640 ABR 620 AR 275 AS 629
 # GH 422 GBR 1178 GE 1382 GS 1075
 # CONFIGURATION
-train_dir = Path("srcs/data/train_augmented")
-val_dir = Path("srcs/data/val")
-batch_size = 10
+train_dir = Path("data/train_augmented")
+val_dir = Path("data/val")
+batch_size = 30
 num_epochs = 3
 learning_rate = 1e-3
-model_save_path = "srcs/data/leaf_classifier_cpu.pth"
+model_save_path = "data/leaf_classifier_cpu.pth"
 image_size = 128       # smaller images for CPU speed
 
 # DEVICE SETUP
