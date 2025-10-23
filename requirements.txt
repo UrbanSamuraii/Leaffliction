@@ -1,4 +1,4 @@
-numpy
+numpy<2
 pillow
 matplotlib
 scikit-image
@@ -11,3 +11,4 @@ opencv-python-headless
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch
 torchvision
+streamlit

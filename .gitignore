@@ -21,9 +21,11 @@ venv/
 
 # Data
 images/
-leaves.zip
+Apple/
+Grape/
 data/
 !data/.gitkeep
+test_images/
 
 # Outputs / Models
 outputs/

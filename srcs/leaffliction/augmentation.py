@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import random
 from pathlib import Path
 from PIL import Image, ImageFilter
@@ -5,8 +6,13 @@ import torchvision.transforms.functional as F
 import shutil
 
 # --- CONFIGURATION ---
-train_dir = Path("../../leaves/train")           # original training data
-augmented_dir = Path("../../leaves/train_augmented")
+train_dir = Path("data/train")
+augmented_dir = Path("data/train_augmented")
+augmented_dir.mkdir(parents=True, exist_ok=True)
+
+# --- CLEAN EXISTING DIRECTORIES ---
+if augmented_dir.exists():
+    shutil.rmtree(augmented_dir)  # Delete old contents
 augmented_dir.mkdir(parents=True, exist_ok=True)
 
 # --- RANDOM AUGMENTATION FUNCTION ---
