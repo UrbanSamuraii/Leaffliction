@@ -7,7 +7,7 @@ import torch
 from torchvision import transforms, models
 
 
-CKPT = Path("srcs/data/leaf_classifier_cpu.pth")
+CKPT = Path("leaf_classifier_cpu.pth")
 
 tf = transforms.Compose([
     transforms.Resize((128, 128)),
@@ -32,7 +32,7 @@ def main():
         sys.exit(1)
 
     try:
-        ckpt = torch.load(CKPT, map_location="cpu")
+        ckpt = torch.load(CKPT, map_location="cpu", weights_only=False)
     except Exception as e:
         print(f"[Error] Failed to load checkpoint: {e}")
         sys.exit(1)
