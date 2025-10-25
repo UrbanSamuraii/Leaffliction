@@ -2,7 +2,8 @@
 import sys
 from pathlib import Path
 from collections import defaultdict
-
+# import shutil
+import zipfile
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -13,87 +14,70 @@ from separator import split_dataset
 from augmentation import augment_training_data
 
 # CONFIGURATION
-val_dir = Path("data/val")
-batch_size = 30
-num_epochs = 3
-learning_rate = 1e-3
-image_size = 128  # smaller images for CPU speed
+VAL_DIR = Path("data/val")
+BATCH_SIZE = 30
+EPOCHS = 3
+LR = 1e-3
+IMG_SIZE = 128
 
 def main():
     if len(sys.argv) != 2:
         print("Usage: python3 train.py <source_directory>")
         sys.exit(1)
-
     source_dir = sys.argv[1]
 
-    # STEP 1: Split dataset into train/val
-    print("STEP 1: Splitting dataset...")
+    print("Splitting dataset...")
     split_dataset(source_dir)
-
-    # STEP 2: Augment training data
-    print("\nSTEP 2: Augmenting training data...")
+    print("\nAugmenting training data...")
     augment_training_data()
 
-    # STEP 3: Set paths after augmentation
     train_dir = Path("data/train_augmented")
-    model_save_path = f"leaf_classifier_cpu.pth"
+    model_path = f"leaf_classifier_cpu.pth"
 
-    # DEVICE SETUP
-    if torch.cuda.is_available():
-        device = torch.device("cuda")
-        print(f"✅ Using GPU: {torch.cuda.get_device_name(0)}")
-        torch.backends.cudnn.benchmark = True
-        model_save_path = f"leaf_classifier_cuda.pth"
-    else:
-        device = torch.device("cpu")
-        print("⚠️ Using CPU (no CUDA available)")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"✅ Using device: {device}")
+    if device.type == "cuda":
+        # torch.backends.cudnn.benchmark = True
+        model_path = Path("leaf_classifier_cuda.pth")
 
-    # DATA TRANSFORMS
     train_transform = transforms.Compose([
-        transforms.Resize((image_size, image_size)),
+        transforms.Resize((IMG_SIZE, IMG_SIZE)),
         transforms.RandomHorizontalFlip(),
         transforms.RandomRotation(15),
-        transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1),
+        transforms.ColorJitter(0.2, 0.2, 0.2, 0.1),
         transforms.RandomVerticalFlip(),
         transforms.ToTensor(),
         transforms.Normalize([0.485, 0.456, 0.406],
                              [0.229, 0.224, 0.225])
     ])
-
     val_transform = transforms.Compose([
-        transforms.Resize((image_size, image_size)),
+        transforms.Resize((IMG_SIZE, IMG_SIZE)),
         transforms.ToTensor(),
         transforms.Normalize([0.485, 0.456, 0.406],
                              [0.229, 0.224, 0.225])
     ])
 
-    # DATASETS & DATALOADERS
     train_dataset = datasets.ImageFolder(train_dir, transform=train_transform)
-    val_dataset = datasets.ImageFolder(val_dir, transform=val_transform)
-
-    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
-    val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
+    val_dataset = datasets.ImageFolder(VAL_DIR, transform=val_transform)
+    train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True)
+    val_loader = DataLoader(val_dataset, batch_size=BATCH_SIZE, shuffle=False)
 
     num_classes = len(train_dataset.classes)
     print(f"Classes: {train_dataset.classes}")
 
-    # MODEL SETUP (ResNet18)
     model = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)
     for param in model.parameters():
         param.requires_grad = False
-
     model.fc = nn.Linear(model.fc.in_features, num_classes)
     model = model.to(device)
 
-    # LOSS & OPTIMIZER
     criterion = nn.CrossEntropyLoss()
-    optimizer = optim.Adam(model.fc.parameters(), lr=learning_rate)
+    optimizer = optim.Adam(model.fc.parameters(), lr=LR)
 
-    # TRAINING LOOP
-    for epoch in range(num_epochs):
-        print(f"\nEpoch [{epoch+1}/{num_epochs}]")
+    # training loop here
+    for epoch in range(EPOCHS):
+        print(f"\nEpoch [{epoch+1}/{EPOCHS}]")
 
-        # --- Training ---
         model.train()
         running_loss = 0.0
         for batch_idx, (images, labels) in enumerate(train_loader, 1):
@@ -110,10 +94,8 @@ def main():
 
         epoch_loss = running_loss / len(train_dataset)
 
-        # --- Validation ---
         model.eval()
-        correct = 0
-        total = 0
+        correct, total = 0, 0
         misclassified = []
 
         with torch.no_grad():
@@ -121,7 +103,6 @@ def main():
                 images, labels = images.to(device), labels.to(device)
                 outputs = model(images)
                 _, preds = torch.max(outputs, 1)
-
                 correct += (preds == labels).sum().item()
                 total += labels.size(0)
 
@@ -132,19 +113,16 @@ def main():
                         misclassified.append((true_label, pred_label))
 
         val_acc = correct / total
-        print(f"Epoch [{epoch+1}/{num_epochs}] - Loss: {epoch_loss:.4f}, Val Accuracy: {val_acc:.4f}")
+        print(f"Epoch [{epoch+1}/{EPOCHS}] - Loss: {epoch_loss:.4f}, Val Accuracy: {val_acc:.4f}")
 
-        # --- Misclassifications ---
         if misclassified:
             print(f"\n❌ Misclassified samples ({len(misclassified)} total):")
         else:
             print("\n✅ No misclassifications in this epoch!")
 
-        # --- Summary by class ---
         error_counts = defaultdict(lambda: defaultdict(int))
         for true_label, pred_label in misclassified:
             error_counts[true_label][pred_label] += 1
-
         print(f"\n📊 Misclassifications by class:")
         for true_label, preds in error_counts.items():
             total_errors = sum(preds.values())
@@ -152,13 +130,18 @@ def main():
             for pred_label, count in preds.items():
                 print(f"    → {pred_label}: {count}")
 
-    # SAVE MODEL
     torch.save({
         "state_dict": model.state_dict(),
-        "classes": train_dataset.classes,
-    }, model_save_path)
-    print(f"\n✅ Model saved to {model_save_path}")
+        "classes": train_dataset.classes,}, model_path)
+    print(f"\n✅ Model saved to {model_path}")
 
+    print("\nCreating zip package...")
+    output_zip = Path("training_results.zip")
+    with zipfile.ZipFile(output_zip, "w", zipfile.ZIP_DEFLATED) as zipf:
+        zipf.write(model_path)
+        for path in Path("data/train_augmented").rglob("*"):
+            zipf.write(path, path.relative_to("data"))
+    print(f"📦 Created zip archive: {output_zip.resolve()}")
 
 if __name__ == "__main__":
     main()
