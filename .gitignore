@@ -26,6 +26,16 @@ Grape/
 data/
 !data/.gitkeep
 test_images/
+augmented_directory/
+manifest.csv
+
+# images Augmentation
+image (1)_Crop.JPG
+image (1)_Distortion.JPG
+image (1)_Flip.JPG
+image (1)_Rotate.JPG
+image (1)_Shear.JPG
+image (1)_Skew.JPG
 
 # Outputs / Models
 outputs/
@@ -59,3 +69,6 @@ build/
 
 leaves
 srcs/leaffliction/leaf_classifier*
+
+# test
+tests/

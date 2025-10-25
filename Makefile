@@ -41,16 +41,6 @@ help:
 	@echo
 
 # ---------------- DATA ----------------
-# скрипт сохраняющий images сразу в leaves
-# DATA_DIR := leaves
-# data:
-# 	@if [ ! -f "$(DATA_ZIP)" ]; then \
-# 		echo "downloading dataset..."; \
-# 		curl -L "$(ASSET_URL)" -o "$(DATA_ZIP)"; \
-# 	fi
-# 	@mkdir -p $(DATA_DIR)
-# 	@unzip -q -o "$(DATA_ZIP)" -d ./$(DATA_DIR)
-# 	@test -d "$(DATA_DIR)" && echo "dataset ready in ./$(DATA_DIR)"
 
 data:
 	@if [ ! -f "$(DATA_ZIP)" ]; then \
@@ -128,13 +118,39 @@ predict:
 		$(ACTIVATE) $(PY) srcs/predict.py $(IMG) || true; \
 	fi
 
+# dist:
+# 	@if [ -z "$(ROOT)" ]; then \
+# 		echo "Usage: make dist ROOT=./srcs/<augmented_directory>"; \
+# 		echo "ex: ROOT=./srcs/Apple SAVE=./srcs/data/out_charts --no-print-directory"; \
+# 	else \
+# 		$(ACTIVATE) $(PY) srcs/Distribution.py $(ROOT) $(if $(SAVE),--save $(SAVE),) || true; \
+# 	fi
+
 dist:
 	@if [ -z "$(ROOT)" ]; then \
 		echo "Usage: make dist ROOT=./srcs/<augmented_directory>"; \
 		echo "ex: ROOT=./srcs/Apple SAVE=./srcs/data/out_charts --no-print-directory"; \
 	else \
-		$(ACTIVATE) $(PY) srcs/Distribution.py $(ROOT) $(if $(SAVE),--save $(SAVE),) || true; \
+		$(ACTIVATE) $(PY) srcs/Distribution.py $(ROOT) \
+			$(if $(SAVE),--save $(SAVE),) \
+			$(if $(NO_SHOW),--no-show,) || true; \
 	fi
+
+augment:
+	@if [ -z "$(SRC)" ]; then \
+		echo "Usage: make augment SRC=<image_or_dir>"; \
+	else \
+		$(ACTIVATE) $(PY) srcs/Augmentation.py $(SRC) || true; \
+	fi
+    
+# test:
+# 	$(ACTIVATE) pytest -q
+
+# test-augment:
+# 	$(ACTIVATE) pytest -q tests/test_augment.py
+
+# test-cli:
+# 	$(ACTIVATE) pytest -q tests/test_cli_augmentation.py
 
 # ---------------- DOCKER ----------------
 up:
