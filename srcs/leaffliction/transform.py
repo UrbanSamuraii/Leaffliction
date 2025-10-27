@@ -55,7 +55,9 @@ class SaveOriginal(TransformOp):
         super().__init__("original")
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        return "figure_IV_1_original", img_rgb, {}
+        # на самом деле PlantCV передаёт BGR, конвертируем в настоящий RGB
+        vis = cv2.cvtColor(img_rgb, cv2.COLOR_BGR2RGB)
+        return "figure_IV_1_original", vis, {}
 
 
 class GaussianBlur(TransformOp):
