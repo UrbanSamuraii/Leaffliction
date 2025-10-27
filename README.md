@@ -43,9 +43,7 @@ make start #запустит main и покажет сайт с redmi
 source .venv/bin/activate
 cd srcs
 ```
-```bash
-deactivate # выйти
-```
+
 - пример:
 ```bash
 ./predict.py ./test_images/Unit_test2/Grape_spot.JPG
@@ -68,6 +66,10 @@ deactivate # выйти
 ./Augmentation.py ./Grape
 ```
 
+## Выйти из (.venv)
+```bash
+deactivate
+```
 ---
 <br>
 
