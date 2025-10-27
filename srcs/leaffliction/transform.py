@@ -64,25 +64,19 @@ class GaussianBlur(TransformOp):
         self.ksize = ksize
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        # 1️⃣ Берём L-канал из LAB (освещённость)
-        gray_l = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="l")
+        gray_l = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="l") # illumination
 
-        # 2️⃣ Повышаем локальный контраст
-        clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
+        clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8)) # contrast
         eq = clahe.apply(gray_l)
 
-        # 3️⃣ Гауссово размытие
-        blur = pcv.gaussian_blur(img=eq, ksize=self.ksize)
+        blur = pcv.gaussian_blur(img=eq, ksize=self.ksize) # blur
 
-        # 4️⃣ Нормализуем и бинаризуем по Отсу
-        blur = cv2.normalize(blur, None, 0, 255, cv2.NORM_MINMAX)
+        blur = cv2.normalize(blur, None, 0, 255, cv2.NORM_MINMAX) # binarization
         _, bw = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 
-        # 5️⃣ Инвертируем — фон чёрный, лист белый (как в сабже)
-        bw = cv2.bitwise_not(bw)
+        bw = cv2.bitwise_not(bw) # invert
 
-        # 6️⃣ Конвертируем в RGB для отображения
-        vis = cv2.cvtColor(_ensure_uint8(bw), cv2.COLOR_GRAY2RGB)
+        vis = cv2.cvtColor(_ensure_uint8(bw), cv2.COLOR_GRAY2RGB) # conversion
         return "figure_IV_2_gaussian_blur", vis, {"gray_l": gray_l, "bw_l": bw}
 
 
