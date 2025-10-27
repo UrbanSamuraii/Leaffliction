@@ -90,25 +90,50 @@ class BinaryMask(TransformOp):
         self.threshold = int(threshold)
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        # 1) L-канал (яркость)
-        gray_l = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="l")
+        import cv2, numpy as np
+        from plantcv import plantcv as pcv
 
-        # 2) Otsu так, чтобы ЛИСТ стал белым (object_type="dark" — лист обычно темнее фона)
-        leaf_mask = pcv.threshold.otsu(gray_img=gray_l, object_type="dark")  # uint8 0/255
+        H, W = img_rgb.shape[:2]
 
-        # 3) Лёгкая зачистка контура (без fill_holes — в сабже отверстия внутри листа видны)
-        leaf_mask = pcv.erode(leaf_mask, ksize=3, i=1)
-        leaf_mask = pcv.dilate(leaf_mask, ksize=3, i=1)
+        L = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="l").astype(np.uint8)
+        A = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="a").astype(np.uint8)
 
-        # 4) На случай “перепуталось” (например, фон темнее): авто-инверсия по площади
+        m_leaf = pcv.threshold.otsu(gray_img=L, object_type="dark")  # 0/255 # лист + тень
+
+        m = max(2, int(0.05 * min(H, W)))
+        border = np.zeros((H, W), np.uint8)
+        border[:m, :] = 255; border[-m:, :] = 255; border[:, :m] = 255; border[:, -m:] = 255
+        bg_mask = (border > 0) & (m_leaf == 0)
+        bgA = float(A[bg_mask].mean()) if bg_mask.any() else float(A.mean())
+
+        GREEN_DELTA = 6.0 # фон
+        leaf_like = (A.astype(np.float32) < bgA - GREEN_DELTA).astype(np.uint8) * 255
+
+        leaf_mask = cv2.bitwise_and(m_leaf, leaf_like) # маска листа
+
+        k3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+        k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+        leaf_mask = cv2.morphologyEx(leaf_mask, cv2.MORPH_OPEN,  k3, iterations=1)
+        leaf_mask = cv2.morphologyEx(leaf_mask, cv2.MORPH_CLOSE, k5, iterations=1)
+
         white_ratio = float((leaf_mask > 0).sum()) / leaf_mask.size
-        if white_ratio > 0.65:  # слишком много белого → вероятно, это фон
+        if white_ratio > 0.65:
             leaf_mask = cv2.bitwise_not(leaf_mask)
+       
+        masked = pcv.apply_mask(img=img_rgb, mask=leaf_mask, mask_color="white") # маска
 
-        # 5) Теперь mask=лист → apply_mask сохранит лист цветным, фон сделает белым (как в сабже)
-        masked = pcv.apply_mask(img=img_rgb, mask=leaf_mask, mask_color="white")
+        outside = (leaf_mask == 0) # тень ВНЕ листа
+        SHADOW_T = max(10, int(pcv.threshold.otsu(L, object_type="dark").mean() * 0.6))
+        shadow_bg = (L < SHADOW_T) & outside
+        masked[shadow_bg] = (0, 0, 0)  # чёрная тень
 
-        return "figure_IV_3_mask", masked, {"mask": leaf_mask, "gray_l": gray_l}
+        vis = cv2.cvtColor(masked, cv2.COLOR_BGR2RGB)
+
+        return "figure_IV_3_mask", vis, {
+            "mask": leaf_mask,
+            "bg_A": bgA,
+            "shadow_T": SHADOW_T
+        }
 
 
 class RoiObjects(TransformOp):
