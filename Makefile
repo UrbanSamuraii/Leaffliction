@@ -71,8 +71,8 @@ data:
 	@echo "Done. Folders ready: ./Apple and ./Grape"
 
 data-clean:
-	@rm -rf $(APPLE_DIR) $(GRAPE_DIR) $(TMP_DIR)
-	@echo "removed ./Apple and ./Grape"
+	@rm -rf $(APPLE_DIR) $(GRAPE_DIR) $(TMP_DIR) $(DATA_ZIP)
+	@echo "removed ./Apple and ./Grape and $(DATA_ZIP)"
 
 # ---------------- LOCAL ----------------
 venv:
@@ -185,7 +185,7 @@ clean:
 	find . -type d -name "__pycache__" -prune -exec rm -rf {} \; || true
 
 fclean: clean
-	@rm -rf $(VENV) $(DATA_ZIP) $(AUG_DIR) \
+	@rm -rf $(VENV) $(AUG_DIR) \
 			$(SRC_DIR)/data
 	@$(MAKE) data-clean
 
