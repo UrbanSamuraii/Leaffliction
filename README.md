@@ -66,6 +66,13 @@ cd srcs
 ./Augmentation.py ./Grape
 ```
 
+## test Transformation
+```bash
+./Transformation.py ./Apple/apple_healthy/image\ \(1\).JPG
+./Transformation.py ./Apple
+./Transformation.py ./Grape
+```
+
 ## Выйти из (.venv)
 ```bash
 deactivate
