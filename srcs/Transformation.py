@@ -47,18 +47,26 @@ def _parse_args(argv: List[str] | None = None):
     return p.parse_args(argv)
 
 
-def _show_grid(figures: List[Tuple[str, "np.ndarray"]], title: str) -> None:
+def _show_grid(figures, title: str) -> None:
     import math
     n = len(figures)
     cols = 3
     rows = math.ceil(n / cols)
-    plt.figure(figsize=(5 * cols, 4 * rows))
-    for i, (name, img) in enumerate(figures, 1):
+    plt.figure(figsize=(12, 8))  # меньше и плотнее
+    for i, (suf, img) in enumerate(figures, 1):
         ax = plt.subplot(rows, cols, i)
+        # suf вида figure_IV_3_mask → "Figure IV.3: Mask"
+        parts = suf.replace("figure_", "").split("_", 2)
+        if len(parts) >= 3 and parts[0].upper() == "IV":
+            num = parts[1]
+            name = parts[2].replace("_", " ").title()
+            subtitle = f"Figure IV.{num}: {name}"
+        else:
+            subtitle = suf.replace("_", " ").title()
         ax.imshow(img)
-        ax.set_title(name.replace("_", " ").title(), fontsize=10)
+        ax.set_title(subtitle, fontsize=10)
         ax.axis("off")
-    plt.suptitle(title, y=0.98)
+    plt.suptitle(title, y=0.98, fontsize=12)
     plt.tight_layout()
     plt.show()
 

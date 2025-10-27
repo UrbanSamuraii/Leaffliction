@@ -64,12 +64,28 @@ class GaussianBlur(TransformOp):
         self.ksize = ksize
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
+        # 1) L-канал из LAB
         gray_l = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="l")
-        blur = pcv.gaussian_blur(img=gray_l, ksize=self.ksize)
-        # для контраста — нормализуем
+
+        # 2) Локальное выравнивание гистограммы → подчёркнуть прожилки
+        clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
+        eq = clahe.apply(gray_l)
+
+        # 3) Гауссово размытие (как требует шаг)
+        blur = pcv.gaussian_blur(img=eq, ksize=self.ksize)
+
+        # 4) Нормализация и жёсткий порог Отсу → «принтерный» контраст
         blur = cv2.normalize(blur, None, 0, 255, cv2.NORM_MINMAX)
-        vis = cv2.cvtColor(_ensure_uint8(blur), cv2.COLOR_GRAY2RGB)
-        return "figure_IV_2_gaussian_blur", vis, {"gray_l": gray_l, "blur_l": blur}
+        _, bw = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+
+        # Хочется, чтобы лист был белым, фон — чёрным (как в сабже).
+        # Если белого заметно меньше, инвертируем.
+        white_ratio = float((bw > 0).sum()) / bw.size
+        if white_ratio < 0.4:  # эвристика
+            bw = cv2.bitwise_not(bw)
+
+        vis = cv2.cvtColor(_ensure_uint8(bw), cv2.COLOR_GRAY2RGB)
+        return "figure_IV_2_gaussian_blur", vis, {"gray_l": gray_l, "bw_l": bw}
 
 
 class BinaryMask(TransformOp):
@@ -78,14 +94,13 @@ class BinaryMask(TransformOp):
         self.threshold = int(threshold)
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        # L-канал → Otsu → зачистка
+        # L-канал → Otsu → морфология
         gray_l = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="l")
         bin_mask = pcv.threshold.otsu(gray_img=gray_l, object_type="light")  # uint8 0/255
         bin_mask = pcv.fill_holes(bin_mask)
         bin_mask = pcv.erode(bin_mask, ksize=3, i=1)
         bin_mask = pcv.dilate(bin_mask, ksize=3, i=1)
 
-        # Как в сабже: белый фон, лист остаётся «как есть»
         masked = pcv.apply_mask(img=img_rgb, mask=bin_mask, mask_color="white")
         return "figure_IV_3_mask", masked, {"mask": bin_mask, "gray_l": gray_l}
 
@@ -100,20 +115,17 @@ class RoiObjects(TransformOp):
             gray = cv2.cvtColor(_to_bgr(img_rgb), cv2.COLOR_BGR2GRAY)
             _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 
-        # Bounding box по маске
         cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if not cnts:
             return "figure_IV_4_roi_objects", img_rgb, {"roi_mask": mask}
 
-        # берём самый крупный объект (лист)
         c = max(cnts, key=cv2.contourArea)
         x, y, w, h = cv2.boundingRect(c)
 
-        # зелёная заливка по маске + синяя рамка по bbox
         vis = img_rgb.copy()
         green = np.full_like(vis, (0, 255, 0))
         vis = np.where(mask[..., None] > 0, green, vis)
-        cv2.rectangle(vis, (x, y), (x + w, y + h), (0, 0, 255), 6)  # синяя рамка, потолще
+        cv2.rectangle(vis, (x, y), (x + w, y + h), (0, 0, 255), 8)  # синяя, потолще
 
         return "figure_IV_4_roi_objects", vis, {"roi_mask": mask}
 
@@ -128,33 +140,31 @@ class AnalyzeObject(TransformOp):
             gray = cv2.cvtColor(_to_bgr(img_rgb), cv2.COLOR_BGR2GRAY)
             _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 
+        # label mask (1..N), фон=0 — именно это ждёт plantcv.analyze.size
+        _, labeled = cv2.connectedComponents((mask > 0).astype(np.uint8))
+
         vis = img_rgb.copy()
         try:
-            out = pcv.analyze.size(img=img_rgb, labeled_mask=mask)
-            if isinstance(out, np.ndarray):
-                vis = out
-        except TypeError:
-            out = pcv.analyze.size(img=img_rgb, mask=mask)
+            out = pcv.analyze.size(img=img_rgb, labeled_mask=labeled)
             if isinstance(out, np.ndarray):
                 vis = out
         except Exception:
             pass
 
-        # Добавим «розовые» линии и центр (визуально ближе к сабжу)
-        h, w = mask.shape[:2]
-        color = (255, 0, 255)  # magenta
-        thickness = 5
-        # главный bbox
+        # «розовые» направляющие для визуального сходства с PDF
         cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if cnts:
             c = max(cnts, key=cv2.contourArea)
             x, y, bw, bh = cv2.boundingRect(c)
             cx, cy = x + bw // 2, y + bh // 2
-            cv2.line(vis, (x, cy), (x + bw, cy), color, thickness)
-            cv2.line(vis, (cx, y), (cx, y + bh), color, thickness)
+            color = (255, 0, 255)  # magenta
+            th = 6
+            cv2.line(vis, (x, cy), (x + bw, cy), color, th)
+            cv2.line(vis, (cx, y), (cx, y + bh), color, th)
             cv2.circle(vis, (cx, cy), 12, color, -1)
 
-        return "figure_IV_5_analyze_object", vis, {}
+        return "figure_IV_5_analyze_object", vis, {"labeled": labeled}
+
 
 
 class Pseudolandmarks(TransformOp):
@@ -163,29 +173,27 @@ class Pseudolandmarks(TransformOp):
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
         mask = ctx.get("roi_mask") or ctx.get("mask")
-        if mask is None:
+        if mask is None or mask.max() == 0:
             gray = cv2.cvtColor(_to_bgr(img_rgb), cv2.COLOR_BGR2GRAY)
             _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 
-        top, bot, center = pcv.homology.x_axis_pseudolandmarks(img=img_rgb, mask=mask)
+        try:
+            top, bot, center = pcv.homology.x_axis_pseudolandmarks(img=img_rgb, mask=mask)
+        except Exception:
+            return "figure_IV_6_pseudolandmarks", img_rgb, {}
 
-        def _to_xy(pts):
-            xy = []
+        def _xy(pts):
+            out = []
             for p in pts:
-                if isinstance(p, (list, tuple)):
-                    p = p[0] if len(p) and isinstance(p[0], (list, tuple)) else p
-                    if len(p) >= 2:
-                        xy.append((int(p[0]), int(p[1])))
-            return xy
-
-        top_xy = _to_xy(top)
-        bot_xy = _to_xy(bot)
-        cen_xy = _to_xy(center)
+                p = p[0] if isinstance(p, (list, tuple)) and len(p) and isinstance(p[0], (list, tuple)) else p
+                if isinstance(p, (list, tuple)) and len(p) >= 2:
+                    out.append((int(p[0]), int(p[1])))
+            return out
 
         vis = img_rgb.copy()
-        vis = _draw_points(vis, top_xy, (255, 0, 0), 6)      # синие в BGR → (255,0,0)
-        vis = _draw_points(vis, cen_xy, (0, 165, 255), 6)    # оранжевые (BGR)
-        vis = _draw_points(vis, bot_xy, (255, 0, 255), 6)    # маджента
+        vis = _draw_points(vis, _xy(top),    (255, 0, 0),   7)   # синие (BGR)
+        vis = _draw_points(vis, _xy(center), (0, 165, 255), 7)   # оранжевые
+        vis = _draw_points(vis, _xy(bot),    (255, 0, 255), 7)   # маджента
 
         return "figure_IV_6_pseudolandmarks", vis, {}
 
