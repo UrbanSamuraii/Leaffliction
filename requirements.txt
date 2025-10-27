@@ -13,5 +13,6 @@ torch
 torchvision
 streamlit
 rembg
+plantcv
 albumentations
 opencv-python-headless
