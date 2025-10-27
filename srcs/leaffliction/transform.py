@@ -86,15 +86,25 @@ class BinaryMask(TransformOp):
         self.threshold = int(threshold)
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        # L-канал → Otsu → морфология
+        # 1) L-канал (яркость)
         gray_l = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="l")
-        bin_mask = pcv.threshold.otsu(gray_img=gray_l, object_type="light")  # uint8 0/255
-        bin_mask = pcv.fill_holes(bin_mask)
-        bin_mask = pcv.erode(bin_mask, ksize=3, i=1)
-        bin_mask = pcv.dilate(bin_mask, ksize=3, i=1)
 
-        masked = pcv.apply_mask(img=img_rgb, mask=bin_mask, mask_color="white")
-        return "figure_IV_3_mask", masked, {"mask": bin_mask, "gray_l": gray_l}
+        # 2) Otsu так, чтобы ЛИСТ стал белым (object_type="dark" — лист обычно темнее фона)
+        leaf_mask = pcv.threshold.otsu(gray_img=gray_l, object_type="dark")  # uint8 0/255
+
+        # 3) Лёгкая зачистка контура (без fill_holes — в сабже отверстия внутри листа видны)
+        leaf_mask = pcv.erode(leaf_mask, ksize=3, i=1)
+        leaf_mask = pcv.dilate(leaf_mask, ksize=3, i=1)
+
+        # 4) На случай “перепуталось” (например, фон темнее): авто-инверсия по площади
+        white_ratio = float((leaf_mask > 0).sum()) / leaf_mask.size
+        if white_ratio > 0.65:  # слишком много белого → вероятно, это фон
+            leaf_mask = cv2.bitwise_not(leaf_mask)
+
+        # 5) Теперь mask=лист → apply_mask сохранит лист цветным, фон сделает белым (как в сабже)
+        masked = pcv.apply_mask(img=img_rgb, mask=leaf_mask, mask_color="white")
+
+        return "figure_IV_3_mask", masked, {"mask": leaf_mask, "gray_l": gray_l}
 
 
 class RoiObjects(TransformOp):
