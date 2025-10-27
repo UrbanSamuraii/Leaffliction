@@ -9,7 +9,7 @@ VENV=.venv
 ACTIVATE=. $(VENV)/bin/activate;
 
 # The URL to the dataset
-ASSET_URL := https://cdn.intra.42.fr/document/document/17547/leaves.zip
+ASSET_URL := https://cdn.intra.42.fr/document/document/42144/leaves.zip
 DATA_ZIP  := leaves.zip
 TMP_DIR   := .tmp_leaves
 APPLE_DIR := $(SRC_DIR)/Apple
