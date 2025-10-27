@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Iterable, Sequence, Tuple, Dict
-from PIL import Image, ImageFilter, ImageEnhance
+from PIL import Image, ImageChops, ImageStat, ImageFilter, ImageEnhance
 import random
 import shutil
 import math
@@ -12,8 +12,6 @@ import albumentations as A
 
 from utils.config import IMAGE_EXTS
 from utils.io import iter_images, write_manifest
-
-from PIL import ImageChops, ImageStat
 
 def _sample_tail(min_abs: float, max_abs: float, gamma: float = 0.6) -> float:
     """
@@ -541,6 +539,7 @@ class Augmentor:
                         aug.save(out_path)
                         manifest_rows.append([str(out_path), cls, plant_src.name, split_tag, op.name])
 
-        manifest_csv = dst_dir.parent / "manifest.csv"
+        # manifest_csv = dst_dir.parent / "manifest.csv"
+        manifest_csv = Path("data") / "manifest.csv"
         write_manifest(manifest_rows, manifest_csv)
         return dst_dir

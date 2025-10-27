@@ -136,11 +136,13 @@ dist:
 			$(if $(NO_SHOW),--no-show,) || true; \
 	fi
 
+# лучше тестировать через source .venv/bin/activate. make работает, но я не могу настроить здесь точное сохранение файлов
 augment:
-	@if [ -z "$(SRC)" ]; then \
-		echo "Usage: make augment SRC=<image_or_dir>"; \
+	@if [ -z "$(ROOT)" ]; then \
+		echo "Usage: make augment ROOT=./srcs/<image_or_dir>"; \
+		echo "ex: ROOT=./srcs/Apple/Apple_healthy/image\ \(1\).JPG"; \
 	else \
-		$(ACTIVATE) $(PY) srcs/Augmentation.py $(SRC) || true; \
+		$(ACTIVATE) $(PY) srcs/Augmentation.py $(ROOT) || true; \
 	fi
     
 # test:
