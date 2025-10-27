@@ -55,13 +55,12 @@ class SaveOriginal(TransformOp):
         super().__init__("original")
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        # на самом деле PlantCV передаёт BGR, конвертируем в настоящий RGB
         vis = cv2.cvtColor(img_rgb, cv2.COLOR_BGR2RGB)
         return "figure_IV_1_original", vis, {}
 
 
 class GaussianBlur(TransformOp):
-    def __init__(self, ksize: Tuple[int, int] = (3, 3)) -> None:
+    def __init__(self, ksize: Tuple[int, int] = (7, 7)) -> None:
         super().__init__("gaussian_blur")
         self.ksize = ksize
 
@@ -71,15 +70,16 @@ class GaussianBlur(TransformOp):
         clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8)) # contrast
         eq = clahe.apply(gray_l)
 
-        blur = pcv.gaussian_blur(img=eq, ksize=self.ksize) # blur
+        blur = cv2.GaussianBlur(eq, self.ksize, 0)
+        # blur_soft = cv2.normalize(blur, None, 0, 255, cv2.NORM_MINMAX)
+        t, _ = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        soft_mask = np.clip((blur - t + 30) * 4, 0, 255).astype(np.uint8)
+        # blur_soft = cv2.GaussianBlur(soft_mask, (3, 3), 0)
 
-        blur = cv2.normalize(blur, None, 0, 255, cv2.NORM_MINMAX) # binarization
-        _, bw = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        blur_inv = cv2.bitwise_not(soft_mask) # invert
 
-        bw = cv2.bitwise_not(bw) # invert
-
-        vis = cv2.cvtColor(_ensure_uint8(bw), cv2.COLOR_GRAY2RGB) # conversion
-        return "figure_IV_2_gaussian_blur", vis, {"gray_l": gray_l, "bw_l": bw}
+        vis = cv2.cvtColor(_ensure_uint8(blur_inv), cv2.COLOR_GRAY2RGB) # conversion
+        return "figure_IV_2_gaussian_blur", vis, {"gray_l": gray_l, "threshold": t, "blur": blur_inv}
 
 
 class BinaryMask(TransformOp):
