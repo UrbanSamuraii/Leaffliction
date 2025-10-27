@@ -56,8 +56,16 @@ data:
 		echo "Error: images/ not found inside zip"; exit 1; \
 	fi; \
 	shopt -s nullglob; \
-	for d in "$$IMAGES_DIR"/Apple_*; do b=$${d##*/}; mv -f "$$d" "$(APPLE_DIR)/$$b"; done; \
-	for d in "$$IMAGES_DIR"/Grape_*; do b=$${d##*/}; mv -f "$$d" "$(GRAPE_DIR)/$$b"; done; \
+	for d in "$$IMAGES_DIR"/Apple_*; do \
+		b=$${d##*/}; \
+		lower=$$(echo "$$b" | tr '[:upper:]' '[:lower:]'); \
+		mv -f "$$d" "$(APPLE_DIR)/$$lower"; \
+	done; \
+	for d in "$$IMAGES_DIR"/Grape_*; do \
+		b=$${d##*/}; \
+		lower=$$(echo "$$b" | tr '[:upper:]' '[:lower:]'); \
+		mv -f "$$d" "$(GRAPE_DIR)/$$lower"; \
+	done; \
 	shopt -u nullglob
 	@rm -rf $(TMP_DIR)
 	@echo "Done. Folders ready: ./Apple and ./Grape"
@@ -140,7 +148,7 @@ dist:
 augment:
 	@if [ -z "$(ROOT)" ]; then \
 		echo "Usage: make augment ROOT=./srcs/<image_or_dir>"; \
-		echo "ex: ROOT=./srcs/Apple/Apple_healthy/image\ \(1\).JPG"; \
+		echo "ex: ROOT=./srcs/Apple/apple_healthy/image\ \(1\).JPG"; \
 	else \
 		$(ACTIVATE) $(PY) srcs/Augmentation.py $(ROOT) || true; \
 	fi

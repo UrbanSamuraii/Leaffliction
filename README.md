@@ -48,7 +48,8 @@ deactivate # выйти
 ```
 - пример:
 ```bash
-python3 srcs/predict.py srcs/test_images/Unit_test2/Grape_spot.JPG
+./predict.py ./test_images/Unit_test2/Grape_spot.JPG
+./predict.py ./Apple/apple_healthy/image\ \(1\).JPG
 ```
 
 ## test Distribution
@@ -62,7 +63,7 @@ python3 srcs/predict.py srcs/test_images/Unit_test2/Grape_spot.JPG
 
 ## test Augmentation
 ```bash
-./Augmentation.py ./Apple/Apple_healthy/image\ \(1\).JPG
+./Augmentation.py ./Apple/apple_healthy/image\ \(1\).JPG
 ./Augmentation.py ./Apple
 ./Augmentation.py ./Grape
 ```
@@ -80,7 +81,7 @@ make predict IMG=srcs/test_images/Unit_test2/Grape_spot.JPG #предварит�
 # IMG=srcs/test_images/Unit_test1/Apple_rust3.JPG
 make dist  ROOT=./srcs/Apple
 # make dist ROOT=./srcs/augmented_directory SAVE=./srcs/out_charts --no-print-directory - не работает пока
-make augment "ROOT=./srcs/Apple/Apple_healthy/image\ \(1\).JPG" #PS работает не корректно как через .venv
+make augment "ROOT=./srcs/Apple/apple_healthy/image\ \(1\).JPG" #PS работает не корректно как через .venv
 ```
 
 ---
