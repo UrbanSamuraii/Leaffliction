@@ -2,7 +2,6 @@
 import sys
 from pathlib import Path
 from collections import defaultdict
-# import shutil
 import zipfile
 import torch
 import torch.nn as nn
@@ -35,10 +34,7 @@ def main():
     model_path = f"leaf_classifier_cpu.pth"
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"✅ Using device: {device}")
-    if device.type == "cuda":
-        # torch.backends.cudnn.benchmark = True
-        model_path = Path("leaf_classifier_cuda.pth")
+    model_path = Path("leaf_classifier_cuda.pth" if device.type == "cuda" else "leaf_classifier_cpu.pth")
 
     train_transform = transforms.Compose([
         transforms.Resize((IMG_SIZE, IMG_SIZE)),
@@ -106,11 +102,10 @@ def main():
                 correct += (preds == labels).sum().item()
                 total += labels.size(0)
 
-                for i in range(len(labels)):
-                    if preds[i] != labels[i]:
-                        true_label = val_dataset.classes[labels[i]]
-                        pred_label = val_dataset.classes[preds[i]]
-                        misclassified.append((true_label, pred_label))
+                for true_idx, pred_idx in zip(labels, preds):
+                    if pred_idx != true_idx:
+                        misclassified.append((val_dataset.classes[true_idx], val_dataset.classes[pred_idx]))
+
 
         val_acc = correct / total
         print(f"Epoch [{epoch+1}/{EPOCHS}] - Loss: {epoch_loss:.4f}, Val Accuracy: {val_acc:.4f}")
@@ -140,6 +135,8 @@ def main():
     with zipfile.ZipFile(output_zip, "w", zipfile.ZIP_DEFLATED) as zipf:
         zipf.write(model_path)
         for path in Path("data/train_augmented").rglob("*"):
+            zipf.write(path, path.relative_to("data"))
+        for path in Path("data/val").rglob("*"):
             zipf.write(path, path.relative_to("data"))
     print(f"📦 Created zip archive: {output_zip.resolve()}")
 
