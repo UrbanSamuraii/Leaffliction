@@ -13,3 +13,5 @@ torch
 torchvision
 streamlit
 rembg
+albumentations
+opencv-python-headless

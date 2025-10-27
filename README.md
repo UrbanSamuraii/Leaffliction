@@ -35,11 +35,45 @@ make lint-check
 
 ## Использование без докера
 ```bash
-make start #запустит main что работает
+make start #запустит main и покажет сайт с redmi
+```
+
+## (.venv) начало работы
+```bash
+source .venv/bin/activate
+cd srcs
 ```
 ```bash
+deactivate # выйти
+```
+- пример:
+```bash
+./predict.py ./test_images/Unit_test2/Grape_spot.JPG
+./predict.py ./Apple/apple_healthy/image\ \(1\).JPG
+```
+
+## test Distribution
+```bash
+./Distribution.py ./Apple
+./Distribution.py ./Grape
+./Distribution.py ./test_images/
+./Distribution.py ./augmented_directory
+./Distribution.py ./Apple --save ./data/out_charts
+```
+
+## test Augmentation
+```bash
+./Augmentation.py ./Apple/apple_healthy/image\ \(1\).JPG
+./Augmentation.py ./Apple
+./Augmentation.py ./Grape
+```
+
+---
+<br>
+
+## автоматизация программ через make без (.venv)
+```bash
 make separator
-make augmentation
 make train
 make predict IMG=srcs/test_images/Unit_test2/Grape_spot.JPG #предварительно установив папку test_images в srcs
 # IMG=srcs/test_images/Unit_test1/Apple_healthy1.JPG
@@ -47,36 +81,20 @@ make predict IMG=srcs/test_images/Unit_test2/Grape_spot.JPG #предварит�
 # IMG=srcs/test_images/Unit_test1/Apple_rust3.JPG
 make dist  ROOT=./srcs/Apple
 # make dist ROOT=./srcs/augmented_directory SAVE=./srcs/out_charts --no-print-directory - не работает пока
-```
-
-## Использование без makefile
-```bash
-source .venv/bin/activate
-python3 srcs/predict.py srcs/test_images/Unit_test2/Grape_spot.JPG
-```
-```bash
-deactivate # выйти
-```
-
-## (.venv)
-- `Distribution.py` находясь внутри папки `srcs`
-```bash
-./Distribution.py ./Apple
-./Distribution.py ./test_images/
-./Distribution.py ./Apple --save ./data/out_charts
+make augment "ROOT=./srcs/Apple/apple_healthy/image\ \(1\).JPG" #PS работает не корректно как через .venv
 ```
 
 ---
 <br>
 
-### Запуск через обыный терминал, но открытие файла через `docker`
+### Запуск через `docker`
 `ps` пока нам это не нужно
 ```bash
 make drun CMD='python3 srcs/cli/separator.py leaves/image'
 make drun CMD='python3 srcs/cli/Distribution.py leaves/image/'
 make drun CMD='python3 srcs/cli/Augmentation.py "leaves/image/apple_healthy/image (1).JPG"'
 ```
-#TODO: как запустить train.py c докером? - отложено на неограниченное время
+#TODO: не протестированы новые программы
 
 <br>
 
@@ -104,3 +122,7 @@ Source: https://habr.com/ru/articles/830836/
 - `--extra-index-url https://download.pytorch.org/whl/cpu`    говорит pip, где искать колёса PyTorch для CPU
 - `torch`           основная библиотека обучения нейросетей
 - `torchvision`     готовые архитектуры (resnet18), аугментации, загрузка изображений
+- `streamlit`       интерактивный веб-интерфейс для визуализации и тестирования (например, превью аугментаций или предсказаний модели)
+- `rembg`           инструмент для удаления фона изображений
+- `albumentations`  библиотека продвинутых аугментаций изображений (Elastic, GridDistortion, ShiftScaleRotate и др.)
+- `opencv-python-headless`    обработка изображений и геометрические преобразования без GUI-зависимостей

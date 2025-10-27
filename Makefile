@@ -41,16 +41,6 @@ help:
 	@echo
 
 # ---------------- DATA ----------------
-# скрипт сохраняющий images сразу в leaves
-# DATA_DIR := leaves
-# data:
-# 	@if [ ! -f "$(DATA_ZIP)" ]; then \
-# 		echo "downloading dataset..."; \
-# 		curl -L "$(ASSET_URL)" -o "$(DATA_ZIP)"; \
-# 	fi
-# 	@mkdir -p $(DATA_DIR)
-# 	@unzip -q -o "$(DATA_ZIP)" -d ./$(DATA_DIR)
-# 	@test -d "$(DATA_DIR)" && echo "dataset ready in ./$(DATA_DIR)"
 
 data:
 	@if [ ! -f "$(DATA_ZIP)" ]; then \
@@ -66,8 +56,16 @@ data:
 		echo "Error: images/ not found inside zip"; exit 1; \
 	fi; \
 	shopt -s nullglob; \
-	for d in "$$IMAGES_DIR"/Apple_*; do b=$${d##*/}; mv -f "$$d" "$(APPLE_DIR)/$$b"; done; \
-	for d in "$$IMAGES_DIR"/Grape_*; do b=$${d##*/}; mv -f "$$d" "$(GRAPE_DIR)/$$b"; done; \
+	for d in "$$IMAGES_DIR"/Apple_*; do \
+		b=$${d##*/}; \
+		lower=$$(echo "$$b" | tr '[:upper:]' '[:lower:]'); \
+		mv -f "$$d" "$(APPLE_DIR)/$$lower"; \
+	done; \
+	for d in "$$IMAGES_DIR"/Grape_*; do \
+		b=$${d##*/}; \
+		lower=$$(echo "$$b" | tr '[:upper:]' '[:lower:]'); \
+		mv -f "$$d" "$(GRAPE_DIR)/$$lower"; \
+	done; \
 	shopt -u nullglob
 	@rm -rf $(TMP_DIR)
 	@echo "Done. Folders ready: ./Apple and ./Grape"
@@ -128,13 +126,41 @@ predict:
 		$(ACTIVATE) $(PY) srcs/predict.py $(IMG) || true; \
 	fi
 
+# dist:
+# 	@if [ -z "$(ROOT)" ]; then \
+# 		echo "Usage: make dist ROOT=./srcs/<augmented_directory>"; \
+# 		echo "ex: ROOT=./srcs/Apple SAVE=./srcs/data/out_charts --no-print-directory"; \
+# 	else \
+# 		$(ACTIVATE) $(PY) srcs/Distribution.py $(ROOT) $(if $(SAVE),--save $(SAVE),) || true; \
+# 	fi
+
 dist:
 	@if [ -z "$(ROOT)" ]; then \
 		echo "Usage: make dist ROOT=./srcs/<augmented_directory>"; \
 		echo "ex: ROOT=./srcs/Apple SAVE=./srcs/data/out_charts --no-print-directory"; \
 	else \
-		$(ACTIVATE) $(PY) srcs/Distribution.py $(ROOT) $(if $(SAVE),--save $(SAVE),) || true; \
+		$(ACTIVATE) $(PY) srcs/Distribution.py $(ROOT) \
+			$(if $(SAVE),--save $(SAVE),) \
+			$(if $(NO_SHOW),--no-show,) || true; \
 	fi
+
+# лучше тестировать через source .venv/bin/activate. make работает, но я не могу настроить здесь точное сохранение файлов
+augment:
+	@if [ -z "$(ROOT)" ]; then \
+		echo "Usage: make augment ROOT=./srcs/<image_or_dir>"; \
+		echo "ex: ROOT=./srcs/Apple/apple_healthy/image\ \(1\).JPG"; \
+	else \
+		$(ACTIVATE) $(PY) srcs/Augmentation.py $(ROOT) || true; \
+	fi
+    
+# test:
+# 	$(ACTIVATE) pytest -q
+
+# test-augment:
+# 	$(ACTIVATE) pytest -q tests/test_augment.py
+
+# test-cli:
+# 	$(ACTIVATE) pytest -q tests/test_cli_augmentation.py
 
 # ---------------- DOCKER ----------------
 up:
