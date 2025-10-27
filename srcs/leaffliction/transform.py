@@ -70,16 +70,18 @@ class GaussianBlur(TransformOp):
         clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8)) # contrast
         eq = clahe.apply(gray_l)
 
-        blur = cv2.GaussianBlur(eq, self.ksize, 0)
-        # blur_soft = cv2.normalize(blur, None, 0, 255, cv2.NORM_MINMAX)
+        blur = cv2.GaussianBlur(eq, self.ksize, 0) # blur
         t, _ = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        soft_mask = np.clip((blur - t + 30) * 4, 0, 255).astype(np.uint8)
-        # blur_soft = cv2.GaussianBlur(soft_mask, (3, 3), 0)
 
-        blur_inv = cv2.bitwise_not(soft_mask) # invert
+        soft_mask = np.clip((t - blur + 30) * 3.8, 0, 255).astype(np.uint8) # inversion
+        soft_mask = cv2.GaussianBlur(soft_mask, (5, 5), 0) # softness
 
-        vis = cv2.cvtColor(_ensure_uint8(blur_inv), cv2.COLOR_GRAY2RGB) # conversion
-        return "figure_IV_2_gaussian_blur", vis, {"gray_l": gray_l, "threshold": t, "blur": blur_inv}
+        vis = cv2.cvtColor(_ensure_uint8(soft_mask), cv2.COLOR_GRAY2RGB) # result
+        return "figure_IV_2_gaussian_blur", vis, {
+            "gray_l": gray_l,
+            "threshold": t,
+            "blur": soft_mask
+        }
 
 
 class BinaryMask(TransformOp):
