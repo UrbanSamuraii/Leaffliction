@@ -55,8 +55,7 @@ class SaveOriginal(TransformOp):
         super().__init__("original")
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        vis = cv2.cvtColor(img_rgb, cv2.COLOR_BGR2RGB)
-        return "figure_IV_1_original", vis, {}
+        return "figure_IV_1_original", img_rgb.copy(), {}
 
 
 class GaussianBlur(TransformOp):
@@ -85,14 +84,12 @@ class GaussianBlur(TransformOp):
 
 
 class BinaryMask(TransformOp):
-    def __init__(self, threshold: int = 0):
+    def __init__(self, threshold: int = 0, preview: str = "natural"):
         super().__init__("mask")
         self.threshold = int(threshold)
+        self.preview = preview
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        import cv2, numpy as np
-        from plantcv import plantcv as pcv
-
         H, W = img_rgb.shape[:2]
 
         L = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="l").astype(np.uint8)
@@ -107,7 +104,12 @@ class BinaryMask(TransformOp):
         bgA = float(A[bg_mask].mean()) if bg_mask.any() else float(A.mean())
 
         GREEN_DELTA = 6.0 # фон
-        leaf_like = (A.astype(np.float32) < bgA - GREEN_DELTA).astype(np.uint8) * 255
+        BROWN_TOLERANCE = 12.0  # допуск на коричневые пятна
+
+        leaf_like = (
+            (A.astype(np.float32) < bgA - GREEN_DELTA) |
+            ((A.astype(np.float32) < bgA + BROWN_TOLERANCE) & (L < 100))
+        ).astype(np.uint8) * 255
 
         leaf_mask = cv2.bitwise_and(m_leaf, leaf_like) # маска листа
 
@@ -117,22 +119,19 @@ class BinaryMask(TransformOp):
         leaf_mask = cv2.morphologyEx(leaf_mask, cv2.MORPH_CLOSE, k5, iterations=1)
 
         white_ratio = float((leaf_mask > 0).sum()) / leaf_mask.size
-        if white_ratio > 0.65:
+        if white_ratio > 0.85:
             leaf_mask = cv2.bitwise_not(leaf_mask)
-       
-        masked = pcv.apply_mask(img=img_rgb, mask=leaf_mask, mask_color="white") # маска
 
-        outside = (leaf_mask == 0) # тень ВНЕ листа
-        SHADOW_T = max(10, int(pcv.threshold.otsu(L, object_type="dark").mean() * 0.6))
-        shadow_bg = (L < SHADOW_T) & outside
-        masked[shadow_bg] = (0, 0, 0)  # чёрная тень
-
-        vis = cv2.cvtColor(masked, cv2.COLOR_BGR2RGB)
+        if self.preview == "binary":
+            vis = np.zeros_like(img_rgb)
+            vis[leaf_mask > 0] = (255, 255, 255)
+        else:
+            masked = pcv.apply_mask(img=img_rgb, mask=leaf_mask, mask_color="white")
+            vis = masked
 
         return "figure_IV_3_mask", vis, {
             "mask": leaf_mask,
             "bg_A": bgA,
-            "shadow_T": SHADOW_T
         }
 
 
@@ -300,7 +299,10 @@ class Transformer:
         if img_path.suffix.lower() not in {e.lower() for e in IMAGE_EXTS}:
             raise ValueError(f"Unsupported extension: {img_path.suffix}")
 
-        img, _, _ = pcv.readimage(filename=str(img_path))  # RGB np.uint8
+        bgr = cv2.imread(str(img_path), cv2.IMREAD_COLOR)
+        if bgr is None:
+            raise FileNotFoundError(f"Failed to read image: {img_path}")
+        img = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         return self._safe_run(img)
 
     def transform_dir(self, src_dir: Path, dst_dir: Path) -> Path:
