@@ -68,9 +68,9 @@ cd srcs
 
 ## test Transformation
 ```bash
-./Transformation.py ./Apple/apple_healthy/image\ \(1\).JPG
-./Transformation.py ./Apple
-./Transformation.py ./Grape
+./Transformation.py ./Apple/Apple_healthy/image\ \(1\).JPG       
+./Transformation.py ./test_images/Unit_test2/Grape_Black_rot1.JPG
+./Transformation.py ./Apple/apple_healthy/image\ \(0\).JPG # не существует 0, это ручной тест
 ```
 
 ## Выйти из (.venv)
