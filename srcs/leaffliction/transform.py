@@ -123,8 +123,7 @@ class BinaryMask(TransformOp):
         shadow_bg = (L < SHADOW_T) & outside
         masked[shadow_bg] = (0, 0, 0)  # чёрная тень
 
-        vis = cv2.cvtColor(masked, cv2.COLOR_BGR2RGB)
-
+        vis = masked
         return "figure_IV_3_mask", vis, {
             "mask": leaf_mask,
             "bg_A": bgA,
