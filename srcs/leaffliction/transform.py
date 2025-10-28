@@ -104,7 +104,12 @@ class BinaryMask(TransformOp):
         bgA = float(A[bg_mask].mean()) if bg_mask.any() else float(A.mean())
 
         GREEN_DELTA = 6.0 # фон
-        leaf_like = (A.astype(np.float32) < bgA - GREEN_DELTA).astype(np.uint8) * 255
+        BROWN_TOLERANCE = 12.0  # допуск на коричневые пятна
+
+        leaf_like = (
+            (A.astype(np.float32) < bgA - GREEN_DELTA) |
+            ((A.astype(np.float32) < bgA + BROWN_TOLERANCE) & (L < 100))
+        ).astype(np.uint8) * 255
 
         leaf_mask = cv2.bitwise_and(m_leaf, leaf_like) # маска листа
 
