@@ -55,8 +55,7 @@ class SaveOriginal(TransformOp):
         super().__init__("original")
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        vis = cv2.cvtColor(img_rgb, cv2.COLOR_BGR2RGB)
-        return "figure_IV_1_original", vis, {}
+        return "figure_IV_1_original", img_rgb.copy(), {}
 
 
 class GaussianBlur(TransformOp):
@@ -90,9 +89,6 @@ class BinaryMask(TransformOp):
         self.threshold = int(threshold)
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        import cv2, numpy as np
-        from plantcv import plantcv as pcv
-
         H, W = img_rgb.shape[:2]
 
         L = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="l").astype(np.uint8)
@@ -313,7 +309,10 @@ class Transformer:
         if img_path.suffix.lower() not in {e.lower() for e in IMAGE_EXTS}:
             raise ValueError(f"Unsupported extension: {img_path.suffix}")
 
-        img, _, _ = pcv.readimage(filename=str(img_path))  # RGB np.uint8
+        bgr = cv2.imread(str(img_path), cv2.IMREAD_COLOR)
+        if bgr is None:
+            raise FileNotFoundError(f"Failed to read image: {img_path}")
+        img = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         return self._safe_run(img)
 
     def transform_dir(self, src_dir: Path, dst_dir: Path) -> Path:
