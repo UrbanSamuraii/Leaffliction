@@ -84,9 +84,10 @@ class GaussianBlur(TransformOp):
 
 
 class BinaryMask(TransformOp):
-    def __init__(self, threshold: int = 0):
+    def __init__(self, threshold: int = 0, preview: str = "natural"):
         super().__init__("mask")
         self.threshold = int(threshold)
+        self.preview = preview
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
         H, W = img_rgb.shape[:2]
@@ -113,21 +114,19 @@ class BinaryMask(TransformOp):
         leaf_mask = cv2.morphologyEx(leaf_mask, cv2.MORPH_CLOSE, k5, iterations=1)
 
         white_ratio = float((leaf_mask > 0).sum()) / leaf_mask.size
-        if white_ratio > 0.65:
+        if white_ratio > 0.85:
             leaf_mask = cv2.bitwise_not(leaf_mask)
-       
-        masked = pcv.apply_mask(img=img_rgb, mask=leaf_mask, mask_color="white") # маска
 
-        outside = (leaf_mask == 0) # тень ВНЕ листа
-        SHADOW_T = max(10, int(pcv.threshold.otsu(L, object_type="dark").mean() * 0.6))
-        shadow_bg = (L < SHADOW_T) & outside
-        masked[shadow_bg] = (0, 0, 0)  # чёрная тень
+        if self.preview == "binary":
+            vis = np.zeros_like(img_rgb)
+            vis[leaf_mask > 0] = (255, 255, 255)
+        else:
+            masked = pcv.apply_mask(img=img_rgb, mask=leaf_mask, mask_color="white")
+            vis = masked
 
-        vis = masked
         return "figure_IV_3_mask", vis, {
             "mask": leaf_mask,
             "bg_A": bgA,
-            "shadow_T": SHADOW_T
         }
 
 
