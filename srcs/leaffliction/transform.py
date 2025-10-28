@@ -166,35 +166,22 @@ class AnalyzeObject(TransformOp):
         super().__init__("analyze_object")
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        mask = ctx.get("roi_mask") or ctx.get("mask")
-        if mask is None:
-            gray = cv2.cvtColor(_to_bgr(img_rgb), cv2.COLOR_BGR2GRAY)
-            _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-
-        # label mask (1..N), фон=0 — именно это ждёт plantcv.analyze.size
-        _, labeled = cv2.connectedComponents((mask > 0).astype(np.uint8))
-
         vis = img_rgb.copy()
+        tmp = cv2.cvtColor(img_rgb, cv2.COLOR_BGR2RGB)
         try:
-            out = pcv.analyze.size(img=img_rgb, labeled_mask=labeled)
+            roi = pcv.roi.rectangle(img=tmp, x=128, y=128, h=128, w=128)
+            a_gray = pcv.rgb2gray_lab(rgb_img=tmp, channel="a")
+            bin_mask = pcv.threshold.otsu(gray_img=a_gray, object_type="dark")
+            cleaned_mask = pcv.fill(bin_img=bin_mask, size=50)
+            filtered_mask = pcv.roi.filter(mask=cleaned_mask, roi=roi, roi_type="partial")
+            out = pcv.analyze.size(img=tmp, labeled_mask=filtered_mask, n_labels=2)
             if isinstance(out, np.ndarray):
                 vis = out
-        except Exception:
-            pass
+        except Exception as e:
+            print("pcv.roi.filter failed:", e)
+            raise
 
-        # «розовые» направляющие для визуального сходства с PDF
-        cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        if cnts:
-            c = max(cnts, key=cv2.contourArea)
-            x, y, bw, bh = cv2.boundingRect(c)
-            cx, cy = x + bw // 2, y + bh // 2
-            color = (255, 0, 255)  # magenta
-            th = 6
-            cv2.line(vis, (x, cy), (x + bw, cy), color, th)
-            cv2.line(vis, (cx, y), (cx, y + bh), color, th)
-            cv2.circle(vis, (cx, cy), 12, color, -1)
-
-        return "figure_IV_5_analyze_object", vis, {"labeled": labeled}
+        return "figure_IV_5_analyze_object", vis, {"labeled": out}
 
 
 
