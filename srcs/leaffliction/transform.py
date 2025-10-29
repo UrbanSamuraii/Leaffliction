@@ -7,6 +7,8 @@ from typing import Iterable, List, Tuple, Dict, Optional
 import cv2
 import numpy as np
 from plantcv import plantcv as pcv
+import matplotlib.pyplot as plt
+from scipy.ndimage import gaussian_filter1d
 
 from utils.config import IMAGE_EXTS
 from utils.io import iter_images
@@ -170,184 +172,113 @@ class AnalyzeObject(TransformOp):
         super().__init__("analyze_object")
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        vis = img_rgb.copy()
-        tmp = img_rgb
         try:
-            roi = pcv.roi.rectangle(img=tmp, x=128, y=128, h=128, w=128)
-            a_gray = pcv.rgb2gray_lab(rgb_img=tmp, channel="a")
+            roi = pcv.roi.rectangle(img=img_rgb, x=128, y=128, h=128, w=128)
+            a_gray = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="a")
             bin_mask = pcv.threshold.otsu(gray_img=a_gray, object_type="dark")
             cleaned_mask = pcv.fill(bin_img=bin_mask, size=50)
             filtered_mask = pcv.roi.filter(mask=cleaned_mask, roi=roi, roi_type="partial")
-            out = pcv.analyze.size(img=tmp, labeled_mask=filtered_mask, n_labels=2)
-            # if isinstance(out, np.ndarray): # Красные линии по умолчанию идут в библиотеке plantcv
-            #     vis = out
-            if isinstance(out, np.ndarray): # это смена красного на синий
+            out = pcv.analyze.size(img=img_rgb, labeled_mask=filtered_mask, n_labels=2)
+            if isinstance(out, np.ndarray): # Convert red outlines to blue
                 bgr = cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
                 mask_red = (bgr[..., 2] > 150) & (bgr[..., 1] < 80) & (bgr[..., 0] < 80)
-                bgr[mask_red] = (255, 0, 0)  # синий (в BGR)
+                bgr[mask_red] = (255, 0, 0)
                 vis = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-        except Exception as e:
-            print("pcv.roi.filter failed:", e)
-            raise
 
+        except Exception as e:
+            print("error in AnalyzeObject:", e)
+            raise
         return "figure_IV_5_analyze_object", vis, {"labeled": out}
 
 
 class Pseudolandmarks(TransformOp):
     def __init__(self) -> None:
-        super().__init__("pseudolandmarks")
+        super().__init__("analyze_object")
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        def _largest_filled(mask: np.ndarray) -> np.ndarray:
-            m = ((mask > 0).astype(np.uint8) * 255)
-            num, lab, stats, _ = cv2.connectedComponentsWithStats((m > 0).astype(np.uint8), 8)
-            if num > 1:
-                keep = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-                mm = np.zeros_like(m); mm[lab == keep] = 255; m = mm
-            try:
-                m = pcv.fill(bin_img=m, size=50)
-            except Exception:
-                pass
-            return ((m > 0).astype(np.uint8) * 255)
-
-        def _pad(img: np.ndarray, mask: np.ndarray, pad: int = 20):
-            ip = cv2.copyMakeBorder(img,  pad, pad, pad, pad, cv2.BORDER_REPLICATE)
-            mp = cv2.copyMakeBorder(mask, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=0)
-            return ip, mp, pad
-
-        def _unpack_pts(pts):
-            out = []
-            if pts is None:
-                return out
-            # list[(x,y)], list[[x,y]], np.ndarray Nx2, или list([[ [x,y] ]])
-            for p in pts:
-                if isinstance(p, (list, tuple, np.ndarray)):
-                    q = p
-                    while isinstance(q, (list, tuple, np.ndarray)) and len(q) > 0 and isinstance(q[0], (list, tuple, np.ndarray)):
-                        q = q[0]
-                    if len(q) >= 2:
-                        out.append((int(q[0]), int(q[1])))
-            return out
-
-        def _rotate(img, mask, deg):
-            try:
-                rot = pcv.transform.rotate(img=img, mask=mask, rotation_deg=deg)
-                # В разных версиях PlantCV rotate возвращает (img, mask) или dict
-                if isinstance(rot, (list, tuple)) and len(rot) >= 2:
-                    return rot[0], rot[1]
-                if isinstance(rot, dict):
-                    return rot.get("img", img), rot.get("mask", mask)
-            except Exception:
-                pass
-            return img, mask
-
-        base = ctx.get("mask") # исходная маска
-        if base is None or base.max() == 0:
-            gray = cv2.cvtColor(_to_bgr(img_rgb), cv2.COLOR_BGR2GRAY)
-            _, base = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-
-        sil = _largest_filled(base) # чистый силуэт
-
-        if sil.max() == 0:
-            return "figure_IV_6_pseudolandmarks", img_rgb, {}
-
-        img_pad, sil_pad, pad = _pad(img_rgb, sil, pad=24) # паддинг
-
         try:
-            so = pcv.spatial_orientation(img=img_pad, mask=sil_pad)
-            angle = float(so.get("angle", 0.0)) # угол главной оси
-        except Exception:
-            angle = 0.0
+            roi = pcv.roi.rectangle(img=img_rgb, x=128, y=128, h=128, w=128)
+            a_gray = pcv.rgb2gray_lab(rgb_img=img_rgb, channel="a")
+            bin_mask = pcv.threshold.otsu(gray_img=a_gray, object_type="dark")
+            cleaned_mask = pcv.fill(bin_img=bin_mask, size=50)
+            filtered_mask = pcv.roi.filter(mask=cleaned_mask, roi=roi, roi_type="partial")
+            top, bottom, center_v = pcv.homology.x_axis_pseudolandmarks(img=img_rgb, mask=filtered_mask)
+            out = img_rgb.copy()
 
-        scenarios = []
-        # A) Повернуть так, чтобы длинная ось легла по X и вызвать x_axis
-        scenarios.append(("x_axis_rot", -angle, "x"))
-        # B) То же, но y_axis (на случай вытянутых по вертикали)
-        scenarios.append(("y_axis_rot", -angle, "y"))
-        # C) Без поворота — x_axis
-        scenarios.append(("x_axis_raw", 0.0, "x"))
-        # D) Без поворота — y_axis
-        scenarios.append(("y_axis_raw", 0.0, "y"))
+            for pts, color in zip([top, bottom, center_v], [(0,0,255),(255,0,255),(255,80,0)]):
+                for (x, y) in pts.reshape(-1, 2):
+                    cv2.circle(out, (int(x), int(y)), radius=4, color=color, thickness=-1)
 
-        vis = img_rgb.copy()
-        got = False
-
-        for name, deg, which in scenarios:
-            k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-            sil_n = cv2.morphologyEx(sil_pad, cv2.MORPH_CLOSE, k, 1)
-            
-            img_r, sil_r = _rotate(img_pad, sil_n, deg) # поворот картинки и маски
-
-            try:
-                if which == "x":
-                    top, bot, ctr = pcv.homology.x_axis_pseudolandmarks(img=img_r, mask=sil_r)
-                else:
-                    top, bot, ctr = pcv.homology.y_axis_pseudolandmarks(img=img_r, mask=sil_r)
-            except Exception:
-                continue
-
-            H, W = img_pad.shape[:2]
-            M = cv2.getRotationMatrix2D((W/2, H/2), -deg, 1.0)  # обратный к deg
-            def unrot(pts):
-                out = []
-                for (x, y) in _unpack_pts(pts):
-                    v = np.array([x, y, 1.0], dtype=np.float32)
-                    xr, yr = (M @ v)
-                    out.append((int(xr - pad), int(yr - pad)))
-                return out
-
-            top_u = unrot(top)
-            bot_u = unrot(bot)
-            ctr_u = unrot(ctr)
-
-            vis = _draw_points(vis, top_u, (0, 0, 255), 7)      # синий (RGB: top)
-            vis = _draw_points(vis, ctr_u, (255, 79, 0), 7)    # оранжевый (RGB)
-            vis = _draw_points(vis, bot_u, (255, 0, 255), 7)    # маджента
-            got = True
-            break
-
-        if not got:
-            return "figure_IV_6_pseudolandmarks", img_rgb, {}
-
-        return "figure_IV_6_pseudolandmarks", vis, {}
+        except Exception as e:
+            print("error in Pseudolandmarks:", e)
+            raise
+        return "figure_IV_6_pseudolandmarks", out, {"labeled": out}
 
 
 class ColorHistogram(TransformOp):
-    def __init__(self, bins: int = 32) -> None:
+    def __init__(self, bins: int = 142) -> None:
         super().__init__("color_histogram")
         self.bins = bins
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
-        # Рисуем гистограмму трёх каналов в одно изображение (белый фон)
-        h, w = 360, 480
-        canvas = np.full((h, w, 3), 255, np.uint8)
+        # Convert to color spaces
+        img_bgr = _to_bgr(img_rgb)
+        img_hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+        img_hls = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HLS)
+        img_lab = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2Lab)
 
-        hist_r = cv2.calcHist([_to_bgr(img_rgb)], [2], None, [self.bins], [0, 256]).flatten()
-        hist_g = cv2.calcHist([_to_bgr(img_rgb)], [1], None, [self.bins], [0, 256]).flatten()
-        hist_b = cv2.calcHist([_to_bgr(img_rgb)], [0], None, [self.bins], [0, 256]).flatten()
+        # Compute histograms
+        hists = {
+            "red":  cv2.calcHist([img_bgr], [2], None, [self.bins], [0, 256]).flatten(),
+            "green": cv2.calcHist([img_bgr], [1], None, [self.bins], [0, 256]).flatten(),
+            "blue": cv2.calcHist([img_bgr], [0], None, [self.bins], [0, 256]).flatten(),
+            "hue": cv2.calcHist([img_hsv], [0], None, [self.bins], [0, 180]).flatten(),
+            "saturation": cv2.calcHist([img_hsv], [1], None, [self.bins], [0, 256]).flatten(),
+            "value": cv2.calcHist([img_hsv], [2], None, [self.bins], [0, 256]).flatten(),
+            "lightness": cv2.calcHist([img_hls], [1], None, [self.bins], [0, 256]).flatten(),
+            "blue-yellow": cv2.calcHist([img_lab], [2], None, [self.bins], [0, 256]).flatten(),
+            "green-magenta": cv2.calcHist([img_lab], [1], None, [self.bins], [0, 256]).flatten(),
+        }
 
-        def draw_hist(y0: int, label: str, hist: np.ndarray, color: Tuple[int, int, int]):
-            block_h = 100
-            x_margin = 20
-            y_margin = 15
-            x0, y_base = x_margin, y0 + block_h
-            if hist.max() > 0:
-                hist = hist / hist.max()
-            step = (w - 2 * x_margin) / (len(hist) - 1)
-            pts = []
-            for i, v in enumerate(hist):
-                x = int(x0 + i * step)
-                y = int(y_base - v * (block_h - y_margin))
-                pts.append((x, y))
-            for i in range(len(pts) - 1):
-                cv2.line(canvas, pts[i], pts[i + 1], color, 2)
-            cv2.putText(canvas, label, (x0, y0 + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1)
+        # Normalize to proportion (% of total pixels)
+        total_pixels = img_rgb.shape[0] * img_rgb.shape[1]
+        for k, v in hists.items():
+            if v.max() > 0:
+                # hists[k] = (v / total_pixels) * 100
+                v = (v / total_pixels) * 100
+                v = gaussian_filter1d(v, sigma=1.5)  # smooth curve
+                hists[k] = v
 
-        draw_hist(20, "Red", hist_r, (0, 0, 255))
-        draw_hist(140, "Green", hist_g, (0, 128, 0))
-        draw_hist(260, "Blue", hist_b, (255, 0, 0))
+        # Colors for each curve (Matplotlib color names)
+        colors = {
+            "red": "red",
+            "green": "green",
+            "blue": "blue",
+            "hue": "purple",
+            "saturation": "orange",
+            "value": "brown",
+            "lightness": "gray",
+            "blue-yellow": "gold",
+            "green-magenta": "magenta",
+        }
 
-        return "figure_IV_7_color_histogram", canvas[:, :, ::-1], {}  # BGR->RGB
+        # plotting
+        plt.style.use("seaborn-v0_8-darkgrid")
+        fig, ax = plt.subplots(figsize=(7, 4))
+        fig.patch.set_facecolor("#EAEAF2")
+        ax.set_facecolor("#EAEAF2")
+        ax.grid(color="white")
+
+        for label, hist in hists.items():
+            ax.plot(hist, color=colors[label], label=label, linewidth=1.6)
+
+        ax.set_xlabel("Pixel intensity")
+        ax.set_ylabel("Proportion of pixels (%)")
+        ax.set_title("Figure IV.7: Color histogram")
+        ax.legend(title="color Channel", fontsize=8)
+        plt.tight_layout()
+
+        return "figure_IV_7_color_histogram", None, {}
 
 
 DEFAULT_TRANSFORMS: List[TransformOp] = [
@@ -376,7 +307,9 @@ class Transformer:
         for op in self.ops:
             try:
                 suf, out_img, new_ctx = op.apply(img_rgb, ctx)
-                outputs.append((suf, _ensure_uint8(out_img)))
+                # outputs.append((suf, _ensure_uint8(out_img)))
+                if out_img is not None:
+                    outputs.append((suf, _ensure_uint8(out_img)))
                 if new_ctx:
                     ctx.update(new_ctx)
             except Exception as e:
