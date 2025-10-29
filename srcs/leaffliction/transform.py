@@ -179,8 +179,13 @@ class AnalyzeObject(TransformOp):
             cleaned_mask = pcv.fill(bin_img=bin_mask, size=50)
             filtered_mask = pcv.roi.filter(mask=cleaned_mask, roi=roi, roi_type="partial")
             out = pcv.analyze.size(img=tmp, labeled_mask=filtered_mask, n_labels=2)
-            if isinstance(out, np.ndarray):
-                vis = out
+            # if isinstance(out, np.ndarray): # Красные линии по умолчанию идут в библиотеке plantcv
+            #     vis = out
+            if isinstance(out, np.ndarray): # это смена красного на синий
+                bgr = cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
+                mask_red = (bgr[..., 2] > 150) & (bgr[..., 1] < 80) & (bgr[..., 0] < 80)
+                bgr[mask_red] = (255, 0, 0)  # синий (в BGR)
+                vis = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         except Exception as e:
             print("pcv.roi.filter failed:", e)
             raise
