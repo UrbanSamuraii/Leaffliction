@@ -129,9 +129,14 @@ class BinaryMask(TransformOp):
             masked = pcv.apply_mask(img=img_rgb, mask=leaf_mask, mask_color="white")
             vis = masked
 
+        # bgL_p25 = float(np.percentile(L[bg_mask], 25)) if bg_mask.any() else float(np.percentile(L, 25))
+        # shadow_T = max(5, int(bgL_p25 - 6))
+
         return "figure_IV_3_mask", vis, {
             "mask": leaf_mask,
             "bg_A": bgA,
+            "L": L,
+            # "shadow_T": shadow_T,
         }
 
 
@@ -166,7 +171,7 @@ class AnalyzeObject(TransformOp):
 
     def apply(self, img_rgb: np.ndarray, ctx: Dict[str, np.ndarray]):
         vis = img_rgb.copy()
-        tmp = cv2.cvtColor(img_rgb, cv2.COLOR_BGR2RGB)
+        tmp = img_rgb
         try:
             roi = pcv.roi.rectangle(img=tmp, x=128, y=128, h=128, w=128)
             a_gray = pcv.rgb2gray_lab(rgb_img=tmp, channel="a")
@@ -181,7 +186,6 @@ class AnalyzeObject(TransformOp):
             raise
 
         return "figure_IV_5_analyze_object", vis, {"labeled": out}
-
 
 
 class Pseudolandmarks(TransformOp):
