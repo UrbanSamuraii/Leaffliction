@@ -32,7 +32,7 @@ def main(argv=None) -> int:
             # aug.augment_single_image(src, out_dir=src.parent)
             aug.augment_single_image(src, out_dir=Path.cwd())
             return 0
-        
+
         if src.is_dir():
             aug.balance_dataset(src, Path("augmented_directory"))
             print("[Augmentation] Done.")

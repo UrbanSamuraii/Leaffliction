@@ -18,6 +18,7 @@ tf = transforms.Compose([
                          [0.229, 0.224, 0.225]),
 ])
 
+
 def main():
     if len(sys.argv) != 2:
         print("Usage: ./predict.py <image_path>")

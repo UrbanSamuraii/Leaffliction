@@ -1,4 +1,3 @@
-# augment.py
 #!/usr/bin/env python3
 import random
 from pathlib import Path
@@ -10,7 +9,6 @@ def augment_training_data(train_dir_path="data/train", augmented_dir_path="data/
     train_dir = Path(train_dir_path)
     augmented_dir = Path(augmented_dir_path)
 
-    # Clean existing augmented folder
     if augmented_dir.exists():
         shutil.rmtree(augmented_dir)
     augmented_dir.mkdir(parents=True, exist_ok=True)
@@ -43,36 +41,37 @@ def augment_training_data(train_dir_path="data/train", augmented_dir_path="data/
             coeffs = F._get_perspective_coeffs(startpoints, endpoints)
             return img.transform(img.size, Image.PERSPECTIVE, coeffs), choice
 
-    # Find max class size
     class_counts = {c.name: len(list(c.glob("*.*"))) for c in train_dir.iterdir() if c.is_dir()}
     max_count = max(class_counts.values())
-    print(f"Max class size: {max_count}\n")
+    print(f"Max class size (original): {max_count}\n")
 
-    # Augment and copy
     for class_folder in train_dir.iterdir():
         if not class_folder.is_dir():
             continue
+
         images = list(class_folder.glob("*.*"))
-        current_count = len(images)
-        needed = max_count - current_count
 
         target_folder = augmented_dir / class_folder.name
         target_folder.mkdir(parents=True, exist_ok=True)
 
-        # Copy original images
         for img_path in images:
             shutil.copy(img_path, target_folder / img_path.name)
 
-        # Create augmented images
+        current_count = len(list(target_folder.glob("*.*")))
+        needed = max_count - current_count
+
         if needed > 0:
             print(f"Augmenting {class_folder.name}: {current_count} → {max_count} images ({needed} new)")
             for _ in range(needed):
                 img_path = random.choice(images)
                 img = Image.open(img_path).convert("RGB")
                 aug_img, aug_type = random_augment(img)
-                new_name = f"{img_path.stem}_{aug_type}{img_path.suffix.lower()}"
+                new_name = f"{img_path.stem}_{aug_type}_{random.randint(0,9999)}{img_path.suffix.lower()}"
                 aug_img.save(target_folder / new_name)
         else:
             print(f"{class_folder.name} already has {current_count} images, no augmentation needed.")
 
-    print(f"\nAugmentation complete! New dataset saved in: {augmented_dir}")
+    print(f"Augmentation complete! New dataset saved in: {augmented_dir}")
+
+if __name__ == "__main__":
+    augment_training_data()
