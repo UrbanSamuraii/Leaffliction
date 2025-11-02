@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import List, Tuple
+from typing import List
 
 import matplotlib
 import matplotlib.pyplot as plt
@@ -79,10 +79,10 @@ def main(argv: List[str] | None = None) -> int:
     try:
         if args.src:
             if not args.dst:
-                print("[Transformation] Error: --dst is required with --src", file=sys.stderr)
+                print("Error: --dst is required with --src", file=sys.stderr)
                 return 2
             out_dir = tf.transform_dir(args.src, args.dst)
-            print(f"[Transformation] Saved transformations to: {out_dir.resolve()}")
+            print(f"Saved transformations to: {out_dir.resolve()}")
             return 0
 
         # одиночное изображение: показать 6+ картинок

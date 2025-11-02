@@ -14,10 +14,11 @@ from augmentation import augment_training_data
 
 # CONFIGURATION
 VAL_DIR = Path("data/val")
-BATCH_SIZE = 30
+BATCH = 30
 EPOCHS = 3
 LR = 1e-3
 IMG_SIZE = 128
+
 
 def main():
     if len(sys.argv) != 2:
@@ -31,10 +32,10 @@ def main():
     augment_training_data()
 
     train_dir = Path("data/train_augmented")
-    model_path = f"leaf_classifier_cpu.pth"
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model_path = Path("leaf_classifier_cuda.pth" if device.type == "cuda" else "leaf_classifier_cpu.pth")
+    model_path = Path("leaf_classifier_cuda.pth" if device.type == "cuda" else
+                      "leaf_classifier_cpu.pth")
 
     train_transform = transforms.Compose([
         transforms.Resize((IMG_SIZE, IMG_SIZE)),
@@ -55,8 +56,8 @@ def main():
 
     train_dataset = datasets.ImageFolder(train_dir, transform=train_transform)
     val_dataset = datasets.ImageFolder(VAL_DIR, transform=val_transform)
-    train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True)
-    val_loader = DataLoader(val_dataset, batch_size=BATCH_SIZE, shuffle=False)
+    train_loader = DataLoader(train_dataset, batch_size=BATCH, shuffle=True)
+    val_loader = DataLoader(val_dataset, batch_size=BATCH, shuffle=False)
 
     num_classes = len(train_dataset.classes)
     print(f"Classes: {train_dataset.classes}")
@@ -86,13 +87,14 @@ def main():
             running_loss += loss.item() * images.size(0)
 
             if batch_idx % 10 == 0 or batch_idx == len(train_loader):
-                print(f"  Batch {batch_idx}/{len(train_loader)} - Current Loss: {loss.item():.4f}")
+                print(f"Batch {batch_idx}/{len(train_loader)}"
+                      f" - Current Loss: {loss.item():.4f}")
 
         epoch_loss = running_loss / len(train_dataset)
 
         model.eval()
         correct, total = 0, 0
-        misclassified = []
+        miss = []
 
         with torch.no_grad():
             for images, labels in val_loader:
@@ -102,23 +104,25 @@ def main():
                 correct += (preds == labels).sum().item()
                 total += labels.size(0)
 
-                for true_idx, pred_idx in zip(labels, preds):
-                    if pred_idx != true_idx:
-                        misclassified.append((val_dataset.classes[true_idx], val_dataset.classes[pred_idx]))
-
+                for true, pred in zip(labels, preds):
+                    if pred != true:
+                        true_class = val_dataset.classes[true]
+                        pred_class = val_dataset.classes[pred]
+                        miss.append((true_class, pred_class))
 
         val_acc = correct / total
-        print(f"Epoch [{epoch+1}/{EPOCHS}] - Loss: {epoch_loss:.4f}, Val Accuracy: {val_acc:.4f}")
+        print(f"Epoch [{epoch+1}/{EPOCHS}] - Loss: {epoch_loss:.4f},"
+              f"Val Accuracy: {val_acc:.4f}")
 
-        if misclassified:
-            print(f"\n❌ Misclassified samples ({len(misclassified)} total):")
+        if miss:
+            print(f"\n❌ Misclassified samples ({len(miss)} total):")
         else:
             print("\n✅ No misclassifications in this epoch!")
 
         error_counts = defaultdict(lambda: defaultdict(int))
-        for true_label, pred_label in misclassified:
+        for true_label, pred_label in miss:
             error_counts[true_label][pred_label] += 1
-        print(f"\n📊 Misclassifications by class:")
+        print("\n📊 Misclassifications by class:")
         for true_label, preds in error_counts.items():
             total_errors = sum(preds.values())
             print(f"  {true_label}: {total_errors} errors")
@@ -127,7 +131,7 @@ def main():
 
     torch.save({
         "state_dict": model.state_dict(),
-        "classes": train_dataset.classes,}, model_path)
+        "classes": train_dataset.classes, }, model_path)
     print(f"\n✅ Model saved to {model_path}")
 
     print("\nCreating zip package...")
@@ -139,6 +143,7 @@ def main():
         for path in Path("data/val").rglob("*"):
             zipf.write(path, path.relative_to("data"))
     print(f"📦 Created zip archive: {output_zip.resolve()}")
+
 
 if __name__ == "__main__":
     main()

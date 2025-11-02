@@ -5,12 +5,8 @@ __pycache__/
 *.pyd
 *.log
 *.tmp
-*.swp
-*.swo
-*.DS_Store
 
 # Virtual env
-.venv/
 venv/
 
 # Editor / IDE
@@ -23,10 +19,8 @@ images/
 Apple/
 Grape/
 data/
-!data/.gitkeep
 test_images/
 augmented_directory/
-manifest.csv
 
 # Outputs / Models
 outputs/

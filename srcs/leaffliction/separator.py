@@ -6,7 +6,6 @@ from pathlib import Path
 
 def split_dataset(source_dir_path: str, split_ratio=0.95):
     source_dir = Path(source_dir_path)
-    image_exts = {".jpg", ".jpeg", ".png", ".bmp", ".JPG", ".JPEG", ".PNG"}
 
     if not source_dir.exists() or not source_dir.is_dir():
         raise ValueError(f"'{source_dir}' is not a valid directory.")
@@ -19,7 +18,10 @@ def split_dataset(source_dir_path: str, split_ratio=0.95):
             shutil.rmtree(d)
         d.mkdir(parents=True, exist_ok=True)
 
-    all_images = [p for p in source_dir.rglob("*") if p.is_file() and p.suffix in image_exts]
+    all_images = list(
+        p for p in source_dir.rglob("*")
+        if p.is_file() and p.suffix in ".JPG"
+    )
 
     images_by_class = {}
     for img_path in all_images:
@@ -45,5 +47,4 @@ def split_dataset(source_dir_path: str, split_ratio=0.95):
             shutil.copy(img_path, val_dir / class_name / img_path.name)
             val_count += 1
 
-    print(f"Done! {train_count} training and {val_count} validation images created.")
-    print(f"Saved in:\n - {train_dir}\n - {val_dir}")
+    print(f"{train_count} training | {val_count} validation")

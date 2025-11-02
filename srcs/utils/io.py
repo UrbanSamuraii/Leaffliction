@@ -20,7 +20,7 @@ def write_manifest(rows, out_csv: Path):
         w.writerows(rows)
 
 
-def make_manifest(root: Path, split_map: dict[Path, str], aug_map: dict[Path, str], out_csv: Path):
+def make_manifest(root, split_map, aug_map, out_csv):
     rows = []
     for img in iter_images(root):
         cls = img.parent.name
@@ -48,7 +48,6 @@ def _is_image(p: Path) -> bool:
 
 
 def _looks_like_plant_dir(d: Path) -> bool:
-    """Каталог похож на plant, если внутри есть подкаталоги-классы с картинками."""
     if not d.is_dir():
         return False
     try:
@@ -62,7 +61,6 @@ def _looks_like_plant_dir(d: Path) -> bool:
 
 
 def _find_plant_dirs(root: Path) -> List[Path]:
-    """Если root — plant-дир, вернём его; иначе найдём все подпапки-планты под root."""
     if not root.exists():
         raise FileNotFoundError(f"Path not found: {root}")
     if not root.is_dir():
@@ -83,12 +81,7 @@ def _find_plant_dirs(root: Path) -> List[Path]:
     return plant_dirs
 
 
-# сканирование/подсчёты
 def build_distribution(root_dir: Path) -> Dict[str, Dict[str, int]]:
-    """
-    Возвращает структуру {plant: {class_label: count, ...}, ...}.
-    Считает только файлы-изображения в директориях классов (без рекурсии глубже).
-    """
     result: Dict[str, Dict[str, int]] = {}
     for plant_dir in _find_plant_dirs(root_dir):
         plant = plant_dir.name

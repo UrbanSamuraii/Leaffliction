@@ -11,6 +11,6 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".JPG", ".PNG"}
 
 
 def add_common_args(parser):
-    parser.add_argument("--no-show", action="store_true", help="disable GUI windows")
-    parser.add_argument("--save", type=str, default=None, help="save output to path/dir")
+    parser.add_argument("--no-show", action="store_true", help="no GUI")
+    parser.add_argument("--save", type=str, default=None, help="save to path")
     return parser

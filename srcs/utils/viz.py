@@ -35,10 +35,8 @@ def setup_backend(no_show: bool) -> None:
         pass
 
 
-# отрисовка pie+bar
 def render_distribution(plant: str, counts: Dict[str, int],
                         save_dir: Path | None, show: bool) -> None:
-    """Рисует pie+bar в одном окне; при save_dir сохраняет один PNG на plant."""
     labels: List[str] = list(counts.keys())
     sizes: List[int] = [counts[k] for k in labels]
     if not labels:
@@ -47,11 +45,9 @@ def render_distribution(plant: str, counts: Dict[str, int],
     fig, (ax_pie, ax_bar) = plt.subplots(1, 2, figsize=(14, 6))
     fig.suptitle(f"{plant} — class distribution", y=0.98)
 
-    # Pie
     ax_pie.pie(sizes, labels=labels, autopct="%1.1f%%", startangle=90)
     ax_pie.axis("equal")
 
-    # Bar
     ax_bar.bar(labels, sizes)
     ax_bar.set_xlabel("Classes (directory names)")
     ax_bar.set_ylabel("Number of images")

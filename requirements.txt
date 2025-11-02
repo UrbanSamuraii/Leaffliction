@@ -15,4 +15,5 @@ streamlit
 rembg
 plantcv
 albumentations
+onnxruntime
 opencv-python-headless

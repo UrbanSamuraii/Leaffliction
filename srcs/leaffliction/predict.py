@@ -29,11 +29,13 @@ def main():
         sys.exit(1)
 
     with zipfile.ZipFile(ZIP_PATH, "r") as zipf:
-        pth_file = next((name for name in zipf.namelist() if name.endswith(".pth")), None)
+        pth_file = next(
+            (name for name in zipf.namelist() if name.endswith(".pth")), None)
 
         with zipf.open(pth_file) as f:
             ckpt_bytes = f.read()
-            ckpt = torch.load(io.BytesIO(ckpt_bytes), map_location="cpu", weights_only=True)
+            ckpt = torch.load(
+                io.BytesIO(ckpt_bytes), map_location="cpu", weights_only=True)
 
         classes = ckpt.get("classes")
 
@@ -52,8 +54,8 @@ def main():
     x = tf(img).unsqueeze(0)
     with torch.no_grad():
         pred = model(x).argmax(1).item()
-        predicted_class = classes[pred]
-    print(f"Predicted class: {predicted_class}")
+        predicted = classes[pred]
+    print(f"Predicted class: {predicted}")
 
     # visual stuff
     removed = rembg.remove(img)
@@ -64,12 +66,15 @@ def main():
     white_bg = Image.new("RGB", img_no_bg.size, (255, 255, 255))
     white_bg.paste(img_no_bg, mask=img_no_bg.split()[3])
     axs[1].imshow(white_bg)
-    fig.text(0.05, 0.1, "===", ha="left", fontsize=16, fontweight="medium", color="white")
-    fig.text(0.5, 0.1, "DL classification", ha="center", fontsize=16, fontweight="bold", color="white")
-    fig.text(0.95, 0.1, "===", ha="right", fontsize=16, fontweight="semibold", color="white")
-    fig.text(0.5, 0.03, "Class predicted : ", ha="right", fontsize=12, color="white", fontweight="semibold")
-    fig.text(0.5, 0.03, f"{predicted_class}", ha="left", fontsize=12, color="#008d34", fontweight="semibold")
-    plt.tight_layout(rect=[0, 0.15, 1, 1])
+    fig.text(0.05, 0.1, "===", ha="left", fontsize=16, color="white")
+    fig.text(
+        0.5, 0.1, "DL classification", ha="center", fontsize=16, color="white")
+    fig.text(0.95, 0.1, "===", ha="right", fontsize=16, color="white")
+    fig.text(
+        0.5, 0.03, "Class predicted :", ha="right", fontsize=12, color="white")
+    fig.text(
+        0.5, 0.03, f" {predicted}", ha="left", fontsize=12, color="#008d34")
+    plt.tight_layout(rect=[0, 0.15, 0.95, 1])
     plt.show()
 
 
