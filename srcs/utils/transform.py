@@ -246,6 +246,7 @@ class ColorHistogram(TransformOp):
         for k, v in hists.items():
             if v.max() > 0:
                 # hists[k] = (v / total_pixels) * 100
+                # smoother but is it better? idk
                 v = (v / total_pixels) * 100
                 v = gaussian_filter1d(v, sigma=1.5)
                 hists[k] = v

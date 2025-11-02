@@ -19,7 +19,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 
 from utils.config import add_common_args
-from leaffliction.transform import Transformer
+from utils.transform import Transformer
 
 
 def _setup_backend(no_show: bool) -> None:
@@ -95,7 +95,7 @@ def main(argv: List[str] | None = None) -> int:
             for suf, img in outs:
                 out_file = save_dir / f"{stem}_{suf}{args.image.suffix}"
                 import cv2
-                from leaffliction.transform import _to_bgr
+                from srcs.utils.transform import _to_bgr
                 cv2.imwrite(str(out_file), _to_bgr(img))
             print(f"[Transformation] Saved to: {save_dir.resolve()}")
         else:

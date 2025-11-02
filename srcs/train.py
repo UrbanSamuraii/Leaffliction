@@ -9,8 +9,8 @@ import torch.optim as optim
 from torch.utils.data import DataLoader
 from torchvision import datasets, transforms, models
 
-from separator import split_dataset
-from augmentation import augment_training_data
+from utils.separator import split_dataset
+from Augmentation import Augmentor
 
 # CONFIGURATION
 VAL_DIR = Path("data/val")
@@ -29,7 +29,16 @@ def main():
     print("Splitting dataset...")
     split_dataset(source_dir)
     print("\nAugmenting training data...")
-    augment_training_data()
+
+    def augment_training_data_new(
+            train_path="data/train", aug_path="data/train_augmented"):
+        train_dir = Path(train_path)
+        aug_dir = Path(aug_path)
+        aug = Augmentor()
+        aug.balance_dataset(train_dir, aug_dir)
+        print(f"Augmentation complete! New dataset saved in: {aug_dir}")
+
+    augment_training_data_new()
 
     train_dir = Path("data/train_augmented")
 
@@ -138,6 +147,7 @@ def main():
     output_zip = Path("training_results.zip")
     with zipfile.ZipFile(output_zip, "w", zipfile.ZIP_DEFLATED) as zipf:
         zipf.write(model_path)
+        model_path.unlink()
         for path in Path("data/train_augmented").rglob("*"):
             zipf.write(path, path.relative_to("data"))
         for path in Path("data/val").rglob("*"):

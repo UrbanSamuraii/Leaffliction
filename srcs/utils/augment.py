@@ -1,13 +1,14 @@
 from __future__ import annotations
 
+import math
+import random
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Iterable, Tuple, Dict
-from PIL import Image, ImageChops, ImageStat
-import random
-import shutil
-import math
+
 import numpy as np
+from PIL import Image, ImageChops, ImageStat
 import albumentations as A
 
 from utils.config import IMAGE_EXTS
@@ -68,10 +69,9 @@ class Shear(AugOp):
         self.max_ratio = max_ratio
         self.min_ratio = min_ratio
         self.keep_size = keep_size
-        self.fit_mode = fit_mode  # "fit" ou "crop"
+        self.fit_mode = fit_mode
         self.bg = bg
 
-    # ---------- utils ----------
     def _auto_bg(self, img: Image.Image):
         if self.bg is not None:
             return self.bg
@@ -132,7 +132,9 @@ class Shear(AugOp):
 
         for _ in range(10):
             offs = [sample_offset() for _ in range(4)]
-            dst = [(src[i][0] + offs[i][0], src[i][1] + offs[i][1]) for i in range(4)]
+            dst = [
+                (src[i][0] + offs[i][0], src[i][1] + offs[i][1])
+                for i in range(4)]
             if self._is_convex_quad(dst):
                 break
         else:
@@ -178,8 +180,8 @@ class Shear(AugOp):
 
 
 class Skew(AugOp):
-    def __init__(
-            self, max_deg=20.0, min_abs=5.0, direction="x", keep_size=True, bg=None):
+    def __init__(self, max_deg=20.0, min_abs=5.0,
+                 direction="x", keep_size=True, bg=None):
         super().__init__("Skew")
         self.max_deg = max_deg
         self.min_abs = min_abs
@@ -234,34 +236,6 @@ class Skew(AugOp):
         y0 = (h - big.height) // 2
         canvas.paste(big, (x0, y0))
         return canvas
-
-
-class CustomDistortion(A.GridDistortion):
-    def __init__(self, distort_limit=0.3, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.distort_limit = distort_limit
-
-    def get_params_dependent_on_data(self, params, data):
-        height, width = params["shape"][:2]
-        map_x = np.zeros((height, width), dtype=np.float32)
-        map_y = np.zeros((height, width), dtype=np.float32)
-
-        center_x = width / 2
-        center_y = height / 2
-
-        for y in range(height):
-            for x in range(width):
-                # Distance from center
-                dx = (x - center_x) / width
-                dy = (y - center_y) / height
-                r = np.sqrt(dx * dx + dy * dy)
-
-                # Apply radial distortion
-                factor = 1 + self.distort_limit * r
-                map_x[y, x] = x + dx * factor
-                map_y[y, x] = y + dy * factor
-
-        return {"map_x": map_x, "map_y": map_y}
 
 
 class Distortion(AugOp):
@@ -376,8 +350,10 @@ class Augmentor:
             return [d for d in sorted(plant_root.iterdir()) if d.is_dir()]
 
         top_subdirs = [d for d in sorted(src_dir.iterdir()) if d.is_dir()]
-        looks_like_classes = all(
-            any(f.is_file() for f in d.glob("*")) for d in top_subdirs) and all(d.is_dir() for d in top_subdirs)
+        looks_like_classes = (
+            all(any(f.is_file() for f in d.glob("*"))
+                for d in top_subdirs) and
+            all(d.is_dir() for d in top_subdirs))
 
         plant_dirs: List[Tuple[Path, Path]] = []
         if looks_like_classes:
@@ -408,7 +384,8 @@ class Augmentor:
             if not class_dirs:
                 continue
 
-            counts: Dict[str, int] = {d.name: sum(1 for _ in iter_images(d)) for d in class_dirs}
+            counts: Dict[str, int] = {
+                d.name: sum(1 for _ in iter_images(d)) for d in class_dirs}
             if not counts or max(counts.values()) <= 0:
                 continue
             max_count = max(counts.values())
@@ -463,11 +440,13 @@ class Augmentor:
                                 break
                         aug = aug or last
 
-                        out_name = f"{Path(src_img).stem}_{op.name}{Path(src_img).suffix}"
+                        out_name = (f"{Path(src_img).stem}_{op.name}"
+                                    f"{Path(src_img).suffix}")
                         out_path = _next_free_path(dst_class / out_name)
                         aug.save(out_path)
-                        manifest_rows.append(
-                            [str(out_path), cls, plant_src.name, split_tag, op.name])
+                        manifest_rows.append([
+                            str(out_path), cls, plant_src.name,
+                            split_tag, op.name])
 
         manifest_csv = Path("data") / "manifest.csv"
         write_manifest(manifest_rows, manifest_csv)

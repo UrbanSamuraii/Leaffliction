@@ -1,54 +1,10 @@
-# Python
+# Basic
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-*.log
-*.tmp
-
-# Virtual env
 venv/
-
-# Editor / IDE
 .vscode/
-.idea/
-*.code-workspace
-
-# Data
-images/
+# Project specific
 Apple/
 Grape/
 data/
-test_images/
-augmented_directory/
-
-# Outputs / Models
-outputs/
-models/
-*.joblib
-*.pkl
-*.zip
-*.tar
-*.gz
-
-# OS
-Thumbs.db
-ehthumbs.db
-Icon?
-
-# Notebooks ???
-*.ipynb_checkpoints/
-
-# Lint / cache
-.mypy_cache/
-.pytest_cache/
-.coverage
-htmlcov/
-dist/
-build/
-
-leaves
-srcs/leaffliction/leaf_classifier*
-
-# test
-tests/
+srcs/*.JPG
+srcs/training_results.zip

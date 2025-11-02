@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
 
-"""
-Augmentation.[ext] — Part 2 (Leaffliction)
-Usage:
-  ./Augmentation.py <image_or_dir> [--save <dir>] [--no-show]
-"""
-
 from __future__ import annotations
 import sys
 from pathlib import Path
 
 from utils.config import IMAGE_EXTS
-from leaffliction.augment import Augmentor
+from utils.augment import Augmentor
 
 
 def main(argv=None) -> int:
@@ -25,11 +19,11 @@ def main(argv=None) -> int:
 
     try:
         if src.is_file():
-            # проверим расширение и сохраним РЕГИСТР как у оригинала
-            if src.suffix not in IMAGE_EXTS and src.suffix.lower() not in IMAGE_EXTS:
-                print(f"[Augmentation] Error: unsupported image extension: {src.suffix}", file=sys.stderr)
+            if (src.suffix not in IMAGE_EXTS and
+                    src.suffix.lower() not in IMAGE_EXTS):
+                print(f"[Augmentation] Error: unsupported"
+                      f" image extension: {src.suffix}", file=sys.stderr)
                 return 2
-            # aug.augment_single_image(src, out_dir=src.parent)
             aug.augment_single_image(src, out_dir=Path.cwd())
             return 0
 
