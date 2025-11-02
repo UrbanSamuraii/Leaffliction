@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
-AUG_DIR = DATA_DIR / "train_augmented"
+AUG_DIR = DATA_DIR / "augmented_directory"
 VAL_DIR = DATA_DIR / "val"
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".JPG", ".PNG"}

@@ -31,7 +31,7 @@ def main():
     print("\nAugmenting training data...")
 
     def augment_training_data_new(
-            train_path="data/train", aug_path="data/train_augmented"):
+            train_path="data/train", aug_path="data/augmented_directory"):
         train_dir = Path(train_path)
         aug_dir = Path(aug_path)
         aug = Augmentor()
@@ -40,7 +40,7 @@ def main():
 
     augment_training_data_new()
 
-    train_dir = Path("data/train_augmented")
+    train_dir = Path("data/augmented_directory")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model_path = Path("leaf_classifier_cuda.pth" if device.type == "cuda" else
@@ -148,7 +148,7 @@ def main():
     with zipfile.ZipFile(output_zip, "w", zipfile.ZIP_DEFLATED) as zipf:
         zipf.write(model_path)
         model_path.unlink()
-        for path in Path("data/train_augmented").rglob("*"):
+        for path in Path("data/augmented_directory").rglob("*"):
             zipf.write(path, path.relative_to("data"))
         for path in Path("data/val").rglob("*"):
             zipf.write(path, path.relative_to("data"))
