@@ -1,8 +1,23 @@
 #!/usr/bin/env python3
+"""
+Distribution.py
+Part 1 — Analysis of the Data Set
+
+Usage:
+  ./Distribution.py <root_dir> [--save <out_dir>] [--no-show]
+
+- <root_dir>  : a plant-level directory (e.g., ./Apple) OR a common root
+                containing multiple plants (./, ./srcs,
+                ./augmented_directory).
+- --save      : if provided, saves the charts as PNG files into
+                the given folder.
+- --no-show   : do not open interactive windows (useful automated tests).
+"""
 
 from __future__ import annotations
 
 import sys
+import argparse
 from pathlib import Path
 from typing import List
 
@@ -12,7 +27,6 @@ from utils.viz import setup_backend, render_distribution
 
 
 def parse_args(argv: List[str] | None = None):
-    import argparse
     p = add_common_args(argparse.ArgumentParser(
         description="display/save pie+bar charts of dataset distribution."
     ))
@@ -27,16 +41,16 @@ def main(argv: List[str] | None = None) -> int:
     args = parse_args(argv)
     setup_backend(args.no_show)
 
-    # Валидация save-пути (если указан)
     save_dir = Path(args.save) if args.save else None
     if save_dir is not None and save_dir.exists() and save_dir.is_file():
-        print("Error: --save points to file, must be a dir.", file=sys.stderr)
+        print("[Distribution] ",
+              "Error: --save points to file, must be a dir.", file=sys.stderr)
         return 2
 
     try:
         dist = build_distribution(args.root_dir)
         if not dist:
-            print("Error: no images found.", file=sys.stderr)
+            print("[Distribution] Error: no images found.", file=sys.stderr)
             return 3
 
         for plant, counts in dist.items():
@@ -49,10 +63,13 @@ def main(argv: List[str] | None = None) -> int:
         return 0
 
     except (FileNotFoundError, NotADirectoryError, ValueError) as e:
-        print(f"Error: {e}", file=sys.stderr)
+        print(f"[Distribution] Error: {e}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("\n[Distribution] Aborted by Ctrl-C", file=sys.stderr)
+        return 130
     except Exception as e:
-        print(f"Unexpected error: {e}", file=sys.stderr)
+        print(f"[Distribution] Unexpected error: {e}", file=sys.stderr)
         return 1
 
 
