@@ -5,13 +5,12 @@ import matplotlib
 import matplotlib.pyplot as plt
 
 
-# безопасный backend matplotlib
 def setup_backend(no_show: bool) -> None:
-    """Безопасный выбор backend для headless/GUI режимов."""
+    """Safe backend selection for headless/GUI modes."""
     """
-    Настраивает безопасный matplotlib backend.
-    - При no_show: 'Agg' (headless, CI)
-    - При GUI: пытается MacOSX → TkAgg, отключает тулбар
+    Configures a safe matplotlib backend.
+    - If no_show: use 'Agg' (headless, CI environments)
+    - If GUI: tries MacOSX → TkAgg, disables toolbar
     """
     try:
         if no_show:

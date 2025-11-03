@@ -1,7 +1,8 @@
-from pathlib import Path
 import csv
-from typing import Dict, List
 import hashlib
+
+from pathlib import Path
+from typing import Dict, List
 
 from .config import IMAGE_EXTS
 

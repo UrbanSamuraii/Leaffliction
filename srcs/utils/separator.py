@@ -20,7 +20,7 @@ def split_dataset(source_dir_path: str, split_ratio=0.95):
 
     all_images = list(
         p for p in source_dir.rglob("*")
-        if p.is_file() and p.suffix in ".JPG"
+        if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png"}
     )
 
     images_by_class = {}

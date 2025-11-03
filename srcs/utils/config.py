@@ -1,7 +1,5 @@
 from pathlib import Path
 
-# общие CLI-флаги
-
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
 AUG_DIR = DATA_DIR / "augmented_directory"
