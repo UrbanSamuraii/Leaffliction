@@ -1,10 +1,18 @@
 # Basic
 __pycache__/
 venv/
+.venv/
 .vscode/
+*.tmp
+*.zip
+*.DS_Store
+
 # Project specific
 Apple/
 Grape/
 data/
 srcs/*.JPG
 srcs/training_results.zip
+augmented_directory/
+dst_directory/
+test_images/
