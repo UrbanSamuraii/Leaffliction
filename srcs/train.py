@@ -2,7 +2,9 @@
 import sys
 import zipfile
 import torch
-
+import signal
+import cv2
+import shutil
 import torch.nn as nn
 import torch.optim as optim
 
@@ -12,19 +14,63 @@ from torch.utils.data import DataLoader
 from torchvision import datasets, transforms, models
 
 from utils.separator import split_dataset
+from utils.utils_transform import BinaryMask
 from utils.augment import Augmentor
 
 # CONFIGURATION
 VAL_DIR = Path("data/val")
-BATCH = 30
-EPOCHS = 3
-LR = 1e-3
+BATCH = 21
+EPOCHS = 10
+LR = 3e-3
 IMG_SIZE = 128
+EARLY_STOP_ACC = 0.90
+
+
+def handle_sigint(sig, frame):
+    print("\n🛑 Training interrupted by user. Exiting...")
+    sys.exit(0)
+
+
+signal.signal(signal.SIGINT, handle_sigint)
+
+
+def apply_binmask(input_dir="data/augmented_directory",
+                  output_dir="data/analyzed_directory"):
+    input_dir = Path(input_dir)
+    output_dir = Path(output_dir)
+
+    # Remove the directory if it already exists
+    if output_dir.exists():
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    transformer = BinaryMask()
+
+    for class_dir in input_dir.iterdir():
+        if not class_dir.is_dir():
+            continue
+        class_out_dir = output_dir / class_dir.name
+        class_out_dir.mkdir(parents=True, exist_ok=True)
+
+        for img_path in class_dir.glob("*.*"):
+            img_rgb = cv2.cvtColor(
+                cv2.imread(str(img_path)), cv2.COLOR_BGR2RGB)
+            try:
+                suf, transformed_img, _ = transformer.apply(img_rgb, ctx={})
+                out_path = class_out_dir / img_path.name
+                cv2.imwrite(
+                    str(out_path),
+                    cv2.cvtColor(transformed_img, cv2.COLOR_RGB2BGR))
+            except Exception as e:
+                print(f"⚠️ Error processing {img_path}: {e}")
+
+    print(f"\n✅ All images processed and saved to: {output_dir}")
+    return output_dir
 
 
 def main():
     if len(sys.argv) != 2:
-        print("Usage: python3 train.py <source_directory>")
+        print("Usage: ./train.py <source_directory>")
         sys.exit(1)
     source_dir = sys.argv[1]
 
@@ -32,15 +78,14 @@ def main():
     split_dataset(source_dir)
     print("\nAugmenting training data...")
 
-    def augment_training_data_new(
-            train_path="data/train", aug_path="data/augmented_directory"):
-        train_dir = Path(train_path)
-        aug_dir = Path(aug_path)
-        aug = Augmentor()
-        aug.balance_dataset(train_dir, aug_dir)
-        print(f"Augmentation complete! New dataset saved in: {aug_dir}")
-
-    augment_training_data_new()
+    aug = Augmentor()
+    train_path = Path("data/train")
+    augmented_path = Path("data/augmented_directory")
+    aug.balance_dataset(train_path, augmented_path)
+    print("💾 Augmentation complete!")
+    # apply AnalyzeObject to see how it performs (worse)
+    # transformed_path = Path("data/analyzed_directory")
+    # train_dir = apply_binmask(augmented_path, transformed_path)
 
     train_dir = Path("data/augmented_directory")
 
@@ -81,6 +126,9 @@ def main():
 
     criterion = nn.CrossEntropyLoss()
     optimizer = optim.Adam(model.fc.parameters(), lr=LR)
+
+    best_val = 0
+    best_state = None
 
     # training loop here
     for epoch in range(EPOCHS):
@@ -125,10 +173,24 @@ def main():
         print(f"Epoch [{epoch+1}/{EPOCHS}] - Loss: {epoch_loss:.4f},"
               f"Val Accuracy: {val_acc:.4f}")
 
+        if val_acc > best_val:
+            best_val = val_acc
+            best_state = {
+                "state_dict": model.state_dict(),
+                "classes": train_dataset.classes,
+            }
+            print(f"New best checkpoint (val_acc={best_val:.4f})")
+
+        if val_acc >= EARLY_STOP_ACC:
+            print(f"\n🎯 Target accuracy ({EARLY_STOP_ACC*100:.1f}%) reached!")
+            print("💾 Saving model and exiting early...")
+            if best_state:
+                torch.save(best_state, model_path)
+            finalize_training(model_path)
+            sys.exit(0)
+
         if miss:
             print(f"\n❌ Misclassified samples ({len(miss)} total):")
-        else:
-            print("\n✅ No misclassifications in this epoch!")
 
         error_counts = defaultdict(lambda: defaultdict(int))
         for true_label, pred_label in miss:
@@ -140,11 +202,17 @@ def main():
             for pred_label, count in preds.items():
                 print(f"    → {pred_label}: {count}")
 
-    torch.save({
+    to_save = best_state if best_state is not None else {
         "state_dict": model.state_dict(),
-        "classes": train_dataset.classes, }, model_path)
-    print(f"\n✅ Model saved to {model_path}")
+        "classes": train_dataset.classes,
+    }
+    torch.save(to_save, model_path)
+    print(f"\n✅ Model saved to {model_path} (best val_acc={best_val:.4f})")
 
+    finalize_training(model_path)
+
+
+def finalize_training(model_path: Path):
     print("\nCreating zip package...")
     output_zip = Path("training_results.zip")
     with zipfile.ZipFile(output_zip, "w", zipfile.ZIP_DEFLATED) as zipf:
