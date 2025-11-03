@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """
-Transformation.[ext] — Part 3 (Leaffliction)
+Transformation.py — Part 3
 Usage:
-  # одиночное изображение → показать 6+ фигур (пример из сабжа)
+  # single image → show 6 figures (example from the subject)
   ./Transformation.py ./Apple/apple_healthy/image.JPG
 
-  # пакетный режим: сохранить все трансформации в папку
+  # batch mode: save all transformations to a folder
   ./Transformation.py -src Apple/apple_healthy/ -dst dst_directory [--no-show]
 """
 
 from __future__ import annotations
 
 import sys
+import argparse
+import math
+import cv2
+
 from pathlib import Path
 from typing import List
 
@@ -19,7 +23,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 
 from utils.config import add_common_args
-from utils.transform import Transformer
+from utils.transform import Transformer, _to_bgr
 
 
 def _setup_backend(no_show: bool) -> None:
@@ -32,8 +36,6 @@ def _setup_backend(no_show: bool) -> None:
 
 
 def _parse_args(argv: List[str] | None = None):
-    import argparse
-
     p = add_common_args(argparse.ArgumentParser(
         description="Part 3: image feature transformations (PlantCV-style)."
     ))
@@ -48,14 +50,12 @@ def _parse_args(argv: List[str] | None = None):
 
 
 def _show_grid(figures, title: str) -> None:
-    import math
     n = len(figures)
     cols = 3
     rows = math.ceil(n / cols)
-    plt.figure(figsize=(12, 8))  # меньше и плотнее
+    plt.figure(figsize=(12, 8))
     for i, (suf, img) in enumerate(figures, 1):
         ax = plt.subplot(rows, cols, i)
-        # suf вида figure_IV_3_mask → "Figure IV.3: Mask"
         parts = suf.replace("figure_", "").split("_", 2)
         if len(parts) >= 3 and parts[0].upper() == "IV":
             num = parts[1]
@@ -68,7 +68,10 @@ def _show_grid(figures, title: str) -> None:
         ax.axis("off")
     plt.suptitle(title, y=0.98, fontsize=12)
     plt.tight_layout()
-    plt.show()
+    try:
+        plt.show()
+    finally:
+        plt.close('all')
 
 
 def main(argv: List[str] | None = None) -> int:
@@ -79,23 +82,22 @@ def main(argv: List[str] | None = None) -> int:
     try:
         if args.src:
             if not args.dst:
-                print("Error: --dst is required with --src", file=sys.stderr)
+                print("[Transformation] "
+                      "Error: --dst is required with --src",
+                      file=sys.stderr)
                 return 2
             out_dir = tf.transform_dir(args.src, args.dst)
-            print(f"Saved transformations to: {out_dir.resolve()}")
+            print(f"[Transformation] "
+                  f"Saved transformations to: {out_dir.resolve()}")
             return 0
 
-        # одиночное изображение: показать 6+ картинок
         outs = tf.transform_image(args.image)
         if args.no_show:
-            # если запретили GUI — просто сохранить рядом с исходником
             save_dir = Path("data") / "transformed"
             save_dir.mkdir(parents=True, exist_ok=True)
             stem = args.image.stem
             for suf, img in outs:
                 out_file = save_dir / f"{stem}_{suf}{args.image.suffix}"
-                import cv2
-                from srcs.utils.transform import _to_bgr
                 cv2.imwrite(str(out_file), _to_bgr(img))
             print(f"[Transformation] Saved to: {save_dir.resolve()}")
         else:
@@ -105,6 +107,9 @@ def main(argv: List[str] | None = None) -> int:
     except (FileNotFoundError, NotADirectoryError, ValueError) as e:
         print(f"[Transformation] Error: {e}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("\n[Transformation] Aborted by Ctrl-C", file=sys.stderr)
+        return 130
     except Exception as e:
         print(f"[Transformation] Unexpected error: {e}", file=sys.stderr)
         return 1
