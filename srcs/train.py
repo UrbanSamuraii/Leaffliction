@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 import sys
-from pathlib import Path
-from collections import defaultdict
 import zipfile
 import torch
+
 import torch.nn as nn
 import torch.optim as optim
+
+from pathlib import Path
+from collections import defaultdict
 from torch.utils.data import DataLoader
 from torchvision import datasets, transforms, models
 
 from utils.separator import split_dataset
-from Augmentation import Augmentor
+from utils.augment import Augmentor
 
 # CONFIGURATION
 VAL_DIR = Path("data/val")

@@ -3,11 +3,12 @@ import io
 import sys
 import rembg
 import zipfile
+import torch
+
 from PIL import Image
 from pathlib import Path
-import matplotlib.pyplot as plt
-import torch
 from torchvision import transforms, models
+import matplotlib.pyplot as plt
 
 ZIP_PATH = Path("training_results.zip")
 
