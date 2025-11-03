@@ -112,6 +112,10 @@ augment:
 		$(ACTIVATE) $(PY) $(SRC_DIR)/Augmentation.py $(ROOT) || true; \
 	fi
 
+# ----------------  START  ----------------
+start:
+	@$(ACTIVATE) streamlit run srcs/main.py --server.headless=true --server.port=8501
+
 # ---------------- GENERAL ----------------
 clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} + || true
@@ -124,5 +128,6 @@ re: fclean install
 
 .PHONY: help data data-clean venv install freeze \
 	lint-install lint-check \
-	separator augmentation train predict dist augment \
+	predict dist augment \
+	start \
 	clean fclean re
