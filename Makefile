@@ -56,7 +56,7 @@ data:
 		done; \
 	done
 	@rm -rf $(TMP_DIR)
-	@echo "✅ Dataset ready in $(APPLE_DIR) and $(GRAPE_DIR)"
+	@echo "Dataset ready in $(APPLE_DIR) and $(GRAPE_DIR)"
 
 data-clean:
 	@rm -rf $(APPLE_DIR) $(GRAPE_DIR) $(TMP_DIR) $(DATA_ZIP)
