@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 PIP := pip
-PY := python
+PY := python3
 VENV := .venv
 SRC_DIR := ./srcs
 ACTIVATE := . $(VENV)/bin/activate;
