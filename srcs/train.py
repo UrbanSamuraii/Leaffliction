@@ -27,7 +27,7 @@ EARLY_STOP_ACC = 0.90
 
 
 def handle_sigint(sig, frame):
-    print("\n🛑 Training interrupted by user. Exiting...")
+    print("\nTraining interrupted by user. Exiting...")
     sys.exit(0)
 
 
@@ -62,9 +62,9 @@ def apply_binmask(input_dir="data/augmented_directory",
                     str(out_path),
                     cv2.cvtColor(transformed_img, cv2.COLOR_RGB2BGR))
             except Exception as e:
-                print(f"⚠️ Error processing {img_path}: {e}")
+                print(f"Error processing {img_path}: {e}")
 
-    print(f"\n✅ All images processed and saved to: {output_dir}")
+    print(f"\nAll images processed and saved to: {output_dir}")
     return output_dir
 
 
@@ -82,7 +82,7 @@ def main():
     train_path = Path("data/train")
     augmented_path = Path("data/augmented_directory")
     aug.balance_dataset(train_path, augmented_path)
-    print("💾 Augmentation complete!")
+    print("Augmentation complete!")
     # apply AnalyzeObject to see how it performs (worse)
     # transformed_path = Path("data/analyzed_directory")
     # train_dir = apply_binmask(augmented_path, transformed_path)
@@ -181,33 +181,33 @@ def main():
             }
             print(f"New best checkpoint (val_acc={best_val:.4f})")
 
-        if val_acc >= EARLY_STOP_ACC:
-            print(f"\n🎯 Target accuracy ({EARLY_STOP_ACC*100:.1f}%) reached!")
-            print("💾 Saving model and exiting early...")
-            if best_state:
-                torch.save(best_state, model_path)
-            finalize_training(model_path)
-            sys.exit(0)
-
         if miss:
-            print(f"\n❌ Misclassified samples ({len(miss)} total):")
+            print(f"\nMisclassified samples ({len(miss)} total):")
 
         error_counts = defaultdict(lambda: defaultdict(int))
         for true_label, pred_label in miss:
             error_counts[true_label][pred_label] += 1
-        print("\n📊 Misclassifications by class:")
+        print("\nMisclassifications by class:")
         for true_label, preds in error_counts.items():
             total_errors = sum(preds.values())
             print(f"  {true_label}: {total_errors} errors")
             for pred_label, count in preds.items():
                 print(f"    → {pred_label}: {count}")
 
+        if val_acc >= EARLY_STOP_ACC:
+            print(f"\nTarget accuracy ({EARLY_STOP_ACC*100:.1f}%) reached!")
+            print("Saving model and exiting early...")
+            if best_state:
+                torch.save(best_state, model_path)
+            finalize_training(model_path)
+            sys.exit(0)
+
     to_save = best_state if best_state is not None else {
         "state_dict": model.state_dict(),
         "classes": train_dataset.classes,
     }
     torch.save(to_save, model_path)
-    print(f"\n✅ Model saved to {model_path} (best val_acc={best_val:.4f})")
+    print(f"\nModel saved to {model_path} (best val_acc={best_val:.4f})")
 
     finalize_training(model_path)
 
@@ -222,7 +222,7 @@ def finalize_training(model_path: Path):
             zipf.write(path, path.relative_to("data"))
         for path in Path("data/val").rglob("*"):
             zipf.write(path, path.relative_to("data"))
-    print(f"📦 Created zip archive: {output_zip.resolve()}")
+    print(f"Created zip archive: {output_zip.resolve()}")
 
 
 if __name__ == "__main__":

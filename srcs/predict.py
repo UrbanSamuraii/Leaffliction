@@ -23,7 +23,7 @@ tf = transforms.Compose([
 
 
 def handle_sigint(sig, frame):
-    print("\n🛑 Training interrupted by user. Exiting...")
+    print("\nTraining interrupted by user. Exiting...")
     sys.exit(0)
 
 
