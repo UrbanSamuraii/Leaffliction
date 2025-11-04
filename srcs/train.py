@@ -20,7 +20,7 @@ from utils.augment import Augmentor
 # CONFIGURATION
 VAL_DIR = Path("data/val")
 BATCH = 21
-EPOCHS = 10
+EPOCHS = 100
 LR = 3e-3
 IMG_SIZE = 128
 EARLY_STOP_ACC = 0.90

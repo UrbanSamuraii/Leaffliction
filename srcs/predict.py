@@ -30,6 +30,14 @@ def handle_sigint(sig, frame):
 signal.signal(signal.SIGINT, handle_sigint)
 
 
+def setup_backend():
+    try:
+        import matplotlib
+        matplotlib.rcParams["toolbar"] = "none"
+    except Exception:
+        pass
+
+
 def load_model_from_zip(zip_path: Path):
     """Load model checkpoint and class labels from zip archive."""
     if not zip_path.is_file():
@@ -87,6 +95,7 @@ def visualize(img, predicted):
 
 
 def main():
+    setup_backend()
     parser = argparse.ArgumentParser(
         description="Predict image class using model (from zip or file)."
     )

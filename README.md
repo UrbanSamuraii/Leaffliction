@@ -29,6 +29,11 @@ or
 make lint-check 
 ```
 
+## GPU check
+```bash
+./gpu_check.py
+```
+
 <br>
 
 ## Run the readme
@@ -39,6 +44,8 @@ make start
 ## To enter the (.venv):
 ```bash
 source .venv/bin/activate
+```
+```bash
 cd srcs
 ```
 
@@ -76,7 +83,6 @@ Runs `PlantCV-based` `transformations` (blur, mask, ROI, pseudolandmarks, histog
 ```bash
 ./train.py ./Apple/
 ./train.py ./Grape/
-./train.py ./test_images/
 ```
 `Trains` a ResNet-18 model on dataset and saves the checkpoint.
 
@@ -186,7 +192,6 @@ Applique des `transformations` `PlantCV` (flou, masques, ROI, histogramme…).
 ```bash
 ./train.py ./Apple/
 ./train.py ./Grape/
-./train.py ./test_images/
 ```
 `Entraîne` le modèle `ResNet-18` sur dataset.
 
@@ -297,7 +302,6 @@ cd srcs
 ```bash
 ./train.py ./Apple/
 ./train.py ./Grape/
-./train.py ./test_images/
 ```
 Обучает модель `ResNet-18` и сохраняет чекпоинт `(.pth)`.
 

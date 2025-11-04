@@ -92,7 +92,7 @@ lint-check:
 # ---------------- MODEL ----------------
 predict:
 	@if [ -z "$(IMG)" ]; then \
-		echo "Usage: make predict IMG=srcs/test_images/Unit_test2/Grape_spot.JPG"; \
+		echo "Usage: make predict IMG=srcs/Apple/apple_healthy/image\ \(1\).JPG"; \
 	else \
 		$(ACTIVATE) $(PY) $(SRC_DIR)/predict.py $(IMG) || true; \
 	fi
