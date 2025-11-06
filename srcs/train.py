@@ -82,7 +82,6 @@ def main():
     train_path = Path("data/train")
     augmented_path = Path("data/augmented_directory")
     aug.balance_dataset(train_path, augmented_path)
-    print("Augmentation complete!")
     # apply AnalyzeObject to see how it performs (worse)
     # transformed_path = Path("data/analyzed_directory")
     # train_dir = apply_binmask(augmented_path, transformed_path)
@@ -132,7 +131,7 @@ def main():
 
     # training loop here
     for epoch in range(EPOCHS):
-        print(f"\nEpoch [{epoch+1}/{EPOCHS}]")
+        print(f"\nEpoch [{epoch+1}]")
 
         model.train()
         running_loss = 0.0
@@ -146,11 +145,11 @@ def main():
             running_loss += loss.item() * images.size(0)
 
             if batch_idx % 10 == 0 or batch_idx == len(train_loader):
-                print(f"Batch {batch_idx}/{len(train_loader)}"
-                      f" - Current Loss: {loss.item():.4f}")
+                print(f"\rBatch {batch_idx}/{len(train_loader)}"
+                      f" - Current Loss: {loss.item():.4f}", end="", flush=True)
 
         epoch_loss = running_loss / len(train_dataset)
-
+        print()
         model.eval()
         correct, total = 0, 0
         miss = []
@@ -170,8 +169,7 @@ def main():
                         miss.append((true_class, pred_class))
 
         val_acc = correct / total
-        print(f"Epoch [{epoch+1}/{EPOCHS}] - Loss: {epoch_loss:.4f},"
-              f"Val Accuracy: {val_acc:.4f}")
+        print(f"Loss: {epoch_loss:.4f}, Val Accuracy: {val_acc:.4f}")
 
         if val_acc > best_val:
             best_val = val_acc
@@ -187,7 +185,6 @@ def main():
         error_counts = defaultdict(lambda: defaultdict(int))
         for true_label, pred_label in miss:
             error_counts[true_label][pred_label] += 1
-        print("\nMisclassifications by class:")
         for true_label, preds in error_counts.items():
             total_errors = sum(preds.values())
             print(f"  {true_label}: {total_errors} errors")
@@ -213,7 +210,6 @@ def main():
 
 
 def finalize_training(model_path: Path):
-    print("\nCreating zip package...")
     output_zip = Path("training_results.zip")
     with zipfile.ZipFile(output_zip, "w", zipfile.ZIP_DEFLATED) as zipf:
         zipf.write(model_path)
