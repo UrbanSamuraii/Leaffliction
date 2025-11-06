@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import os
 import sys
+import yaml
 import zipfile
 import torch
 import signal
@@ -20,7 +21,7 @@ from utils.separator import split_dataset
 from utils.utils_transform import BinaryMask
 from utils.augment import Augmentor
 
-# CONFIGURATION
+DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.yaml"
 
 
 def default_num_workers():
@@ -30,13 +31,37 @@ def default_num_workers():
     return max(1, cpu_count - 1)
 
 
-VAL_DIR = Path("data/val")
-BATCH = int(os.environ.get("BATCH_SIZE", 16))
-NUM_WORKERS = int(os.environ.get("NUM_WORKERS", default_num_workers()))
-EPOCHS = 100
-LR = 3e-3
-IMG_SIZE = 128
-EARLY_STOP_ACC = 0.90
+def load_config():
+    cfg_env = os.environ.get("LEAFFLICTION_CONFIG")
+    cfg_path = Path(cfg_env) if cfg_env else DEFAULT_CONFIG_PATH
+    if not cfg_path.is_file():
+        print(f"[error] Configuration file not found: {cfg_path}")
+        sys.exit(1)
+    with cfg_path.open("r", encoding="utf-8") as fh:
+        data = yaml.safe_load(fh) or {}
+    return data
+
+
+CONFIG = load_config()
+PATHS_CFG = CONFIG.get("paths", {})
+TRAINING_CFG = CONFIG.get("training", {})
+DATALOADER_CFG = CONFIG.get("dataloader", {})
+PRECISION_CFG = CONFIG.get("precision", {})
+
+VAL_DIR = Path(PATHS_CFG.get("val_dir", "data/val"))
+AUGMENTED_DIR = Path(
+    PATHS_CFG.get("augmented_dir", "data/augmented_directory"))
+ANALYZED_DIR = Path(
+    PATHS_CFG.get("analyzed_dir", "data/analyzed_directory"))
+
+BATCH = int(os.environ.get("BATCH_SIZE", TRAINING_CFG.get("batch_size", 16)))
+EPOCHS = int(TRAINING_CFG.get("epochs", 100))
+LR = float(TRAINING_CFG.get("learning_rate", 3e-3))
+IMG_SIZE = int(TRAINING_CFG.get("image_size", 128))
+EARLY_STOP_ACC = float(TRAINING_CFG.get("early_stop_accuracy", 0.90))
+ENV_NUM_WORKERS = os.environ.get("NUM_WORKERS")
+PREFETCH_FACTOR = DATALOADER_CFG.get("prefetch_factor", 2)
+MATMUL_PRECISION = PRECISION_CFG.get("matmul")
 
 
 def handle_sigint(sig, frame):
@@ -90,8 +115,8 @@ def get_autocast_context(device: torch.device):
     return nullcontext()
 
 
-def apply_binmask(input_dir="data/augmented_directory",
-                  output_dir="data/analyzed_directory"):
+def apply_binmask(input_dir=AUGMENTED_DIR,
+                  output_dir=ANALYZED_DIR):
     input_dir = Path(input_dir)
     output_dir = Path(output_dir)
 
@@ -142,13 +167,13 @@ def main():
     # transformed_path = Path("data/analyzed_directory")
     # train_dir = apply_binmask(augmented_path, transformed_path)
 
-    train_dir = Path("data/augmented_directory")
+    train_dir = AUGMENTED_DIR
 
     device = select_device()
     print(f"Using device: {device.type}")
-    if device.type == "cuda" and hasattr(
+    if device.type == "cuda" and MATMUL_PRECISION and hasattr(
             torch, "set_float32_matmul_precision"):
-        torch.set_float32_matmul_precision("medium")
+        torch.set_float32_matmul_precision(MATMUL_PRECISION)
     scaler = (
         amp.GradScaler(device_type="cuda") if device.type == "cuda" else None)
     model_filename = (f"leaf_classifier_{device.type}.pth"
@@ -176,22 +201,18 @@ def main():
     val_dataset = datasets.ImageFolder(VAL_DIR, transform=val_transform)
     pin_memory = device.type == "cuda"
 
-    effective_workers = NUM_WORKERS
-    if (device.type == "mps"
-            and "NUM_WORKERS" not in os.environ
-            and effective_workers > 0):
-        print("[info] Defaulting NUM_WORKERS to 0 on Apple Silicon to avoid"
-              " long worker start-up delays. Set NUM_WORKERS explicitly to"
-              " override.")
-        effective_workers = 0
+    effective_workers = resolve_num_workers(device.type)
+    if (device.type == "mps" and effective_workers == 0
+            and ENV_NUM_WORKERS is None):
+        print("[info] DataLoader workers disabled for MPS (see config.yaml).")
 
     loader_kwargs = dict(
         batch_size=BATCH,
         num_workers=effective_workers,
         pin_memory=pin_memory,
     )
-    if effective_workers > 0:
-        loader_kwargs["prefetch_factor"] = 2
+    if effective_workers > 0 and PREFETCH_FACTOR:
+        loader_kwargs["prefetch_factor"] = int(PREFETCH_FACTOR)
     train_loader = DataLoader(
         train_dataset, shuffle=True, **loader_kwargs)
     val_loader = DataLoader(
@@ -311,11 +332,29 @@ def finalize_training(model_path: Path):
     with zipfile.ZipFile(output_zip, "w", zipfile.ZIP_DEFLATED) as zipf:
         zipf.write(model_path)
         model_path.unlink()
-        for path in Path("data/augmented_directory").rglob("*"):
-            zipf.write(path, path.relative_to("data"))
-        for path in Path("data/val").rglob("*"):
-            zipf.write(path, path.relative_to("data"))
+        archive_dir(zipf, AUGMENTED_DIR)
+        archive_dir(zipf, VAL_DIR)
     print(f"Created zip archive: {output_zip.resolve()}")
+
+
+def resolve_num_workers(device_type: str) -> int:
+    if ENV_NUM_WORKERS is not None:
+        return int(ENV_NUM_WORKERS)
+    if device_type == "mps":
+        return int(DATALOADER_CFG.get("mps_num_workers", 0))
+    cfg_value = DATALOADER_CFG.get("num_workers", "auto")
+    if isinstance(cfg_value, str) and cfg_value.lower() == "auto":
+        return default_num_workers()
+    return int(cfg_value)
+
+
+def archive_dir(zipf: zipfile.ZipFile, target_dir: Path):
+    if not target_dir.exists():
+        return
+    base = target_dir.parent
+    for path in target_dir.rglob("*"):
+        arcname = Path(base.name) / path.relative_to(base)
+        zipf.write(path, arcname)
 
 
 if __name__ == "__main__":

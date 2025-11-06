@@ -1,0 +1,19 @@
+paths:
+  val_dir: data/val
+  augmented_dir: data/augmented_directory
+  analyzed_dir: data/analyzed_directory
+
+training:
+  batch_size: 16
+  epochs: 100
+  learning_rate: 0.003
+  image_size: 128
+  early_stop_accuracy: 0.9
+
+dataloader:
+  num_workers: auto
+  mps_num_workers: 0
+  prefetch_factor: 2
+
+precision:
+  matmul: medium

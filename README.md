@@ -15,6 +15,12 @@ make data
 These commands will create a virtual environment `(.venv)`, 
 install all dependencies from `requirements.txt`, and prepare the dataset.
 
+## Configuration
+Global settings live in the root `config.yaml` (paths, training loop, dataloader
+defaults, matmul precision). You can point to another file with the
+`LEAFFLICTION_CONFIG` environment variable, while `BATCH_SIZE` and
+`NUM_WORKERS` still override the configured values for quick experiments.
+
 
 ## Code style check
 ```bash
