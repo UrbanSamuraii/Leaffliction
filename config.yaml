@@ -1,19 +1,16 @@
-paths:
-  val_dir: data/val
-  augmented_dir: data/augmented_directory
-  analyzed_dir: data/analyzed_directory
-
 training:
-  batch_size: 16
-  epochs: 100
-  learning_rate: 0.003
-  image_size: 128
-  early_stop_accuracy: 0.9
+  batch_size: 16              # images per optimization step (override via BATCH_SIZE)
+  epochs: 100                 # total passes over the training split
+  learning_rate: 0.003        # Adam optimizer LR
+  image_size: 128             # square resize applied before feeding the network
+  early_stop_accuracy: 0.9    # stop once validation accuracy crosses this threshold
 
 dataloader:
-  num_workers: auto
-  mps_num_workers: 0
-  prefetch_factor: 2
+  num_workers: auto           # worker processes on CUDA/CPU (“auto” = cores-1)
+  mps_num_workers: 0          # default workers on Apple Silicon (set >0 to opt-in)
+  prefetch_factor: 2          # batches to prefetch per worker when workers > 0
 
 precision:
-  matmul: medium
+  matmul: medium              # CUDA-only: value passed to torch.set_float32_matmul_precision
+                              # ("medium" enables TF32/GEMM speedups, "high" is safer,
+                              # omit to keep PyTorch default)

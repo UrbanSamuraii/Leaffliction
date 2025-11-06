@@ -43,16 +43,13 @@ def load_config():
 
 
 CONFIG = load_config()
-PATHS_CFG = CONFIG.get("paths", {})
 TRAINING_CFG = CONFIG.get("training", {})
 DATALOADER_CFG = CONFIG.get("dataloader", {})
 PRECISION_CFG = CONFIG.get("precision", {})
 
-VAL_DIR = Path(PATHS_CFG.get("val_dir", "data/val"))
-AUGMENTED_DIR = Path(
-    PATHS_CFG.get("augmented_dir", "data/augmented_directory"))
-ANALYZED_DIR = Path(
-    PATHS_CFG.get("analyzed_dir", "data/analyzed_directory"))
+VAL_DIR = Path("data/val")
+AUGMENTED_DIR = Path("data/augmented_directory")
+ANALYZED_DIR = Path("data/analyzed_directory")
 
 BATCH = int(os.environ.get("BATCH_SIZE", TRAINING_CFG.get("batch_size", 16)))
 EPOCHS = int(TRAINING_CFG.get("epochs", 100))
