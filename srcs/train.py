@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import sys
 import zipfile
 import torch
@@ -7,6 +8,8 @@ import cv2
 import shutil
 import torch.nn as nn
 import torch.optim as optim
+from torch import amp
+from contextlib import nullcontext
 
 from pathlib import Path
 from collections import defaultdict
@@ -18,8 +21,18 @@ from utils.utils_transform import BinaryMask
 from utils.augment import Augmentor
 
 # CONFIGURATION
+
+
+def default_num_workers():
+    cpu_count = os.cpu_count() or 2
+    if sys.platform == "darwin":
+        return min(4, max(1, cpu_count // 2))
+    return max(1, cpu_count - 1)
+
+
 VAL_DIR = Path("data/val")
-BATCH = 21
+BATCH = int(os.environ.get("BATCH_SIZE", 16))
+NUM_WORKERS = int(os.environ.get("NUM_WORKERS", default_num_workers()))
 EPOCHS = 100
 LR = 3e-3
 IMG_SIZE = 128
@@ -32,6 +45,49 @@ def handle_sigint(sig, frame):
 
 
 signal.signal(signal.SIGINT, handle_sigint)
+
+
+def _mps_available():
+    return hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+
+
+def select_device():
+    """Select training device with optional override via TORCH_DEVICE env."""
+    requested = os.environ.get("TORCH_DEVICE", "").strip().lower()
+    valid = {"cuda", "cpu", "mps"}
+
+    def warn_unavailable(name):
+        print(
+            f"[warn] Requested device '{name}' is not available, "
+            "falling back.")
+
+    if requested:
+        if requested not in valid:
+            print(f"[warn] Unknown TORCH_DEVICE '{requested}', ignoring.")
+        elif requested == "cuda":
+            if torch.cuda.is_available():
+                return torch.device("cuda")
+            warn_unavailable("cuda")
+        elif requested == "mps":
+            if _mps_available():
+                return torch.device("mps")
+            warn_unavailable("mps")
+        else:  # cpu
+            return torch.device("cpu")
+
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if _mps_available():
+        return torch.device("mps")
+    return torch.device("cpu")
+
+
+def get_autocast_context(device: torch.device):
+    if device.type == "cuda":
+        return torch.autocast(device_type="cuda", dtype=torch.float16)
+    if device.type == "mps":
+        return torch.autocast(device_type="mps", dtype=torch.float16)
+    return nullcontext()
 
 
 def apply_binmask(input_dir="data/augmented_directory",
@@ -88,9 +144,16 @@ def main():
 
     train_dir = Path("data/augmented_directory")
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model_path = Path("leaf_classifier_cuda.pth" if device.type == "cuda" else
-                      "leaf_classifier_cpu.pth")
+    device = select_device()
+    print(f"Using device: {device.type}")
+    if device.type == "cuda" and hasattr(
+            torch, "set_float32_matmul_precision"):
+        torch.set_float32_matmul_precision("medium")
+    scaler = (
+        amp.GradScaler(device_type="cuda") if device.type == "cuda" else None)
+    model_filename = (f"leaf_classifier_{device.type}.pth"
+                      if device.type != "cpu" else "leaf_classifier_cpu.pth")
+    model_path = Path(model_filename)
 
     train_transform = transforms.Compose([
         transforms.Resize((IMG_SIZE, IMG_SIZE)),
@@ -111,8 +174,28 @@ def main():
 
     train_dataset = datasets.ImageFolder(train_dir, transform=train_transform)
     val_dataset = datasets.ImageFolder(VAL_DIR, transform=val_transform)
-    train_loader = DataLoader(train_dataset, batch_size=BATCH, shuffle=True)
-    val_loader = DataLoader(val_dataset, batch_size=BATCH, shuffle=False)
+    pin_memory = device.type == "cuda"
+
+    effective_workers = NUM_WORKERS
+    if (device.type == "mps"
+            and "NUM_WORKERS" not in os.environ
+            and effective_workers > 0):
+        print("[info] Defaulting NUM_WORKERS to 0 on Apple Silicon to avoid"
+              " long worker start-up delays. Set NUM_WORKERS explicitly to"
+              " override.")
+        effective_workers = 0
+
+    loader_kwargs = dict(
+        batch_size=BATCH,
+        num_workers=effective_workers,
+        pin_memory=pin_memory,
+    )
+    if effective_workers > 0:
+        loader_kwargs["prefetch_factor"] = 2
+    train_loader = DataLoader(
+        train_dataset, shuffle=True, **loader_kwargs)
+    val_loader = DataLoader(
+        val_dataset, shuffle=False, **loader_kwargs)
 
     num_classes = len(train_dataset.classes)
     print(f"Classes: {train_dataset.classes}")
@@ -136,17 +219,25 @@ def main():
         model.train()
         running_loss = 0.0
         for batch_idx, (images, labels) in enumerate(train_loader, 1):
-            images, labels = images.to(device), labels.to(device)
+            images = images.to(device, non_blocking=pin_memory)
+            labels = labels.to(device, non_blocking=pin_memory)
             optimizer.zero_grad()
-            outputs = model(images)
-            loss = criterion(outputs, labels)
-            loss.backward()
-            optimizer.step()
-            running_loss += loss.item() * images.size(0)
+            with get_autocast_context(device):
+                outputs = model(images)
+                loss = criterion(outputs, labels)
+            loss_value = loss.item()
+            if scaler is not None:
+                scaler.scale(loss).backward()
+                scaler.step(optimizer)
+                scaler.update()
+            else:
+                loss.backward()
+                optimizer.step()
+            running_loss += loss_value * images.size(0)
 
             if batch_idx % 10 == 0 or batch_idx == len(train_loader):
                 print(f"\rBatch {batch_idx}/{len(train_loader)}"
-                      f" - Current Loss: {loss.item():.4f}", end="", flush=True)
+                      f" - Current Loss: {loss_value:.4f}", end="", flush=True)
 
         epoch_loss = running_loss / len(train_dataset)
         print()
@@ -156,8 +247,10 @@ def main():
 
         with torch.no_grad():
             for images, labels in val_loader:
-                images, labels = images.to(device), labels.to(device)
-                outputs = model(images)
+                images = images.to(device, non_blocking=pin_memory)
+                labels = labels.to(device, non_blocking=pin_memory)
+                with get_autocast_context(device):
+                    outputs = model(images)
                 _, preds = torch.max(outputs, 1)
                 correct += (preds == labels).sum().item()
                 total += labels.size(0)
@@ -194,6 +287,8 @@ def main():
         if val_acc >= EARLY_STOP_ACC:
             print(f"\nTarget accuracy ({EARLY_STOP_ACC*100:.1f}%) reached!")
             print("Saving model and exiting early...")
+            train_loader = None
+            val_loader = None
             if best_state:
                 torch.save(best_state, model_path)
             finalize_training(model_path)
@@ -206,6 +301,8 @@ def main():
     torch.save(to_save, model_path)
     print(f"\nModel saved to {model_path} (best val_acc={best_val:.4f})")
 
+    train_loader = None
+    val_loader = None
     finalize_training(model_path)
 
 
