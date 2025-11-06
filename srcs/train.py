@@ -11,6 +11,8 @@ import torch.nn as nn
 import torch.optim as optim
 from torch import amp
 from contextlib import nullcontext
+from tqdm.auto import tqdm
+from rich.console import Console
 
 from pathlib import Path
 from collections import defaultdict
@@ -62,6 +64,7 @@ EARLY_STOP_ACC = float(TRAINING_CFG.get("early_stop_accuracy", 0.90))
 ENV_NUM_WORKERS = os.environ.get("NUM_WORKERS")
 PREFETCH_FACTOR = DATALOADER_CFG.get("prefetch_factor", 2)
 MATMUL_PRECISION = PRECISION_CFG.get("matmul")
+console = Console()
 
 
 def handle_sigint(sig, frame):
@@ -155,14 +158,15 @@ def main():
         sys.exit(1)
     source_dir = sys.argv[1]
 
-    print("Splitting dataset...")
-    split_dataset(source_dir)
-    print("\nAugmenting training data...")
+    with console.status("Splitting dataset...", spinner="dots"):
+        split_dataset(source_dir)
+    console.print("\n[bold]Augmenting training data...[/bold]")
 
     aug = Augmentor()
     train_path = Path("data/train")
-    augmented_path = Path("data/augmented_directory")
-    aug.balance_dataset(train_path, augmented_path)
+    augmented_path = AUGMENTED_DIR
+    with console.status("Balancing & augmenting dataset...", spinner="line"):
+        aug.balance_dataset(train_path, augmented_path)
     # apply AnalyzeObject to see how it performs (worse)
     # transformed_path = Path("data/analyzed_directory")
     # train_dir = apply_binmask(augmented_path, transformed_path)
@@ -170,7 +174,7 @@ def main():
     train_dir = AUGMENTED_DIR
 
     device = select_device()
-    print(f"Using device: {device.type}")
+    console.print(f"Using device: [bold]{device.type}[/bold]")
     if device.type == "cuda" and MATMUL_PRECISION and hasattr(
             torch, "set_float32_matmul_precision"):
         torch.set_float32_matmul_precision(MATMUL_PRECISION)
@@ -235,11 +239,17 @@ def main():
 
     # training loop here
     for epoch in range(EPOCHS):
-        print(f"\nEpoch [{epoch+1}]")
+        console.print(f"\n[bold]Epoch [{epoch+1}/{EPOCHS}][/bold]")
 
         model.train()
         running_loss = 0.0
-        for batch_idx, (images, labels) in enumerate(train_loader, 1):
+        train_iter = tqdm(
+            train_loader,
+            desc="Train",
+            leave=False,
+            dynamic_ncols=True,
+        )
+        for images, labels in train_iter:
             images = images.to(device, non_blocking=pin_memory)
             labels = labels.to(device, non_blocking=pin_memory)
             optimizer.zero_grad()
@@ -247,6 +257,7 @@ def main():
                 outputs = model(images)
                 loss = criterion(outputs, labels)
             loss_value = loss.item()
+            train_iter.set_postfix(loss=f"{loss_value:.4f}")
             if scaler is not None:
                 scaler.scale(loss).backward()
                 scaler.step(optimizer)
@@ -256,18 +267,21 @@ def main():
                 optimizer.step()
             running_loss += loss_value * images.size(0)
 
-            if batch_idx % 10 == 0 or batch_idx == len(train_loader):
-                print(f"\rBatch {batch_idx}/{len(train_loader)}"
-                      f" - Current Loss: {loss_value:.4f}", end="", flush=True)
-
         epoch_loss = running_loss / len(train_dataset)
-        print()
+        train_iter.close()
+        console.print(f"Train loss: [cyan]{epoch_loss:.4f}[/cyan]")
         model.eval()
         correct, total = 0, 0
         miss = []
 
         with torch.no_grad():
-            for images, labels in val_loader:
+            val_iter = tqdm(
+                val_loader,
+                desc="Validate",
+                leave=False,
+                dynamic_ncols=True,
+            )
+            for images, labels in val_iter:
                 images = images.to(device, non_blocking=pin_memory)
                 labels = labels.to(device, non_blocking=pin_memory)
                 with get_autocast_context(device):
@@ -275,15 +289,18 @@ def main():
                 _, preds = torch.max(outputs, 1)
                 correct += (preds == labels).sum().item()
                 total += labels.size(0)
-
+                val_iter.set_postfix(acc=f"{correct/total:.3f}")
                 for true, pred in zip(labels, preds):
                     if pred != true:
                         true_class = val_dataset.classes[true]
                         pred_class = val_dataset.classes[pred]
                         miss.append((true_class, pred_class))
+            val_iter.close()
 
         val_acc = correct / total
-        print(f"Loss: {epoch_loss:.4f}, Val Accuracy: {val_acc:.4f}")
+        console.print(
+            f"Val Accuracy: [green]{val_acc:.4f}[/green] "
+            f"(best: {best_val:.4f})")
 
         if val_acc > best_val:
             best_val = val_acc
