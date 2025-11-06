@@ -2,6 +2,7 @@
 import os
 import sys
 import yaml
+import time
 import zipfile
 import torch
 import signal
@@ -115,6 +116,16 @@ def get_autocast_context(device: torch.device):
     return nullcontext()
 
 
+def format_duration(seconds: float) -> str:
+    minutes, seconds = divmod(seconds, 60)
+    hours, minutes = divmod(int(minutes), 60)
+    if hours:
+        return f"{hours}h {minutes}m {seconds:.1f}s"
+    if minutes:
+        return f"{minutes}m {seconds:.1f}s"
+    return f"{seconds:.1f}s"
+
+
 def apply_binmask(input_dir=AUGMENTED_DIR,
                   output_dir=ANALYZED_DIR):
     input_dir = Path(input_dir)
@@ -219,6 +230,7 @@ def main():
     val_loader = DataLoader(
         val_dataset, shuffle=False, **loader_kwargs)
 
+    train_start = time.time()
     num_classes = len(train_dataset.classes)
     print(f"Classes: {train_dataset.classes}")
 
@@ -321,7 +333,8 @@ def main():
 
         if val_acc >= EARLY_STOP_ACC:
             print(f"\nTarget accuracy ({EARLY_STOP_ACC*100:.1f}%) reached!")
-            print("Saving model and exiting early...")
+            elapsed = format_duration(time.time() - train_start)
+            print(f"Saving model and exiting early (elapsed {elapsed})...")
             train_loader = None
             val_loader = None
             if best_state:
@@ -336,6 +349,8 @@ def main():
     torch.save(to_save, model_path)
     print(f"\nModel saved to {model_path} (best val_acc={best_val:.4f})")
 
+    elapsed = format_duration(time.time() - train_start)
+    print(f"Training finished. Total time: {elapsed}")
     train_loader = None
     val_loader = None
     finalize_training(model_path)

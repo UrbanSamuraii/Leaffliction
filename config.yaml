@@ -1,7 +1,7 @@
 training:
   batch_size: 16              # images per optimization step (override via BATCH_SIZE)
   epochs: 100                 # total passes over the training split
-  learning_rate: 0.003        # Adam optimizer LR
+  learning_rate: 0.001        # Adam optimizer LR
   image_size: 128             # square resize applied before feeding the network
   early_stop_accuracy: 0.9    # stop once validation accuracy crosses this threshold
 
