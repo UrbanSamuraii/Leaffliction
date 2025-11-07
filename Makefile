@@ -5,6 +5,18 @@ PY := python3
 VENV := .venv
 SRC_DIR := ./srcs
 ACTIVATE := . $(VENV)/bin/activate;
+UNAME_S := $(shell uname -s)
+UNAME_M := $(shell uname -m)
+APPLE_SILICON := 0
+ifeq ($(UNAME_S),Darwin)
+ifeq ($(UNAME_M),arm64)
+APPLE_SILICON := 1
+endif
+endif
+TRAIN_DEVICE_ENV :=
+ifeq ($(APPLE_SILICON),1)
+TRAIN_DEVICE_ENV := TORCH_DEVICE=mps PYTORCH_ENABLE_MPS_FALLBACK=1
+endif
 
 # Dataset info
 ASSET_URL := https://cdn.intra.42.fr/document/document/42144/leaves.zip
@@ -60,7 +72,7 @@ data:
 
 data-clean:
 	@rm -rf $(APPLE_DIR) $(GRAPE_DIR) $(TMP_DIR) $(DATA_ZIP)
-	@echo "🧹 Removed Apple, Grape, and dataset zip"
+	@echo "Removed Apple, Grape, and dataset zip"
 
 # ---------------- LOCAL ----------------
 venv:
@@ -90,6 +102,18 @@ lint-check:
 	@$(ACTIVATE) $(VENV)/bin/flake8 $(SRC_DIR) || true
 
 # ---------------- MODEL ----------------
+train:
+	@if [ "$(APPLE_SILICON)" = "1" ]; then \
+		echo "Apple Silicon detected — enabling MPS backend."; \
+	fi
+	@if [ -z "$(DATASET)" ]; then \
+		echo "Usage: make train DATASET=<dataset_name>"; \
+		echo "Running with default dataset: Grape"; \
+		$(ACTIVATE) $(TRAIN_DEVICE_ENV) $(PY) $(SRC_DIR)/train.py $(GRAPE_DIR) || true; \
+	else \
+		$(ACTIVATE) $(TRAIN_DEVICE_ENV) $(PY) $(SRC_DIR)/train.py $(SRC_DIR)/$(DATASET) || true; \
+	fi
+
 predict:
 	@if [ -z "$(IMG)" ]; then \
 		echo "Usage: make predict IMG=srcs/Apple/apple_healthy/image\ \(1\).JPG"; \
@@ -128,6 +152,6 @@ re: fclean install
 
 .PHONY: help data data-clean venv install freeze \
 	lint-install lint-check \
-	predict dist augment \
+	train predict dist augment \
 	start \
 	clean fclean re

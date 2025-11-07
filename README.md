@@ -1,4 +1,4 @@
-# 🌿 Leaffliction
+# Leaffliction
 
 Image classification project for detecting leaf diseases using PyTorch (ResNet-18).
 42 School project.
@@ -14,6 +14,12 @@ make data
 ```
 These commands will create a virtual environment `(.venv)`, 
 install all dependencies from `requirements.txt`, and prepare the dataset.
+
+## Configuration
+Global settings live in the root `config.yaml` (paths, training loop, dataloader
+defaults, matmul precision). You can point to another file with the
+`LEAFFLICTION_CONFIG` environment variable, while `BATCH_SIZE` and
+`NUM_WORKERS` still override the configured values for quick experiments.
 
 
 ## Code style check
@@ -99,7 +105,7 @@ deactivate
 ---
 <br>
 
-## 🧬 Model architecture
+## Model architecture
 `ResNet-18` is divided into:
 - Feature extractor — extracts 512 features from the image.
 - Fully connected classifier — outputs class probabilities.
@@ -208,7 +214,7 @@ deactivate
 ---
 <br>
 
-## 🧬 Architecture du modèle
+## Architecture du modèle
 `ResNet-18` se compose de deux blocs :
 - Extracteur de caractéristiques (512 features)
 - Classificateur fully-connected
@@ -318,7 +324,7 @@ deactivate
 ---
 <br>
 
-## 🧬 Архитектура ResNet-18
+## Архитектура ResNet-18
 `ResNet-18` состоит из двух частей:
 - Извлечение признаков (feature extractor) — 512 признаков;
 - Полносвязный классификатор (FC) — определяет класс болезни.
