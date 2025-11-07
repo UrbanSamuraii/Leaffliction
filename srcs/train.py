@@ -182,10 +182,13 @@ def main():
 
     device = select_device()
     console.print(f"Using device: [bold]{device.type}[/bold]")
-    if device.type == "cuda" and MATMUL_PRECISION and hasattr(
-            torch, "set_float32_matmul_precision"):
-        torch.set_float32_matmul_precision(MATMUL_PRECISION)
-    scaler = torch.cuda.amp.GradScaler() if device.type == "cuda" else None
+    if device.type == "cuda":
+        if MATMUL_PRECISION:
+            torch.backends.cuda.matmul.fp32_precision = MATMUL_PRECISION
+        else:
+            torch.backends.cuda.matmul.fp32_precision = "ieee"
+        torch.backends.cudnn.conv.fp32_precision = "tf32"
+    scaler = torch.amp.GradScaler("cuda") if device.type == "cuda" else None
     model_filename = (f"leaf_classifier_{device.type}.pth"
                       if device.type != "cpu" else "leaf_classifier_cpu.pth")
     model_path = Path(model_filename)

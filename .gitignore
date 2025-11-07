@@ -15,4 +15,3 @@ srcs/*.JPG
 srcs/training_results.zip
 augmented_directory/
 dst_directory/
-test_images/
