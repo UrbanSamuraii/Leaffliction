@@ -111,7 +111,12 @@ def get_autocast_context(device: torch.device):
     if device.type == "cuda":
         return torch.autocast(device_type="cuda", dtype=torch.float16)
     if device.type == "mps":
-        return torch.autocast(device_type="mps", dtype=torch.float16)
+        # return torch.autocast(device_type="mps", dtype=torch.float16)
+        try:
+            return torch.autocast(device_type="mps", dtype=torch.float16)
+        except RuntimeError:
+            return nullcontext()
+
     return nullcontext()
 
 
