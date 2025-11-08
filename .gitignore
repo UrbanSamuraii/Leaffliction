@@ -12,6 +12,7 @@ Apple/
 Grape/
 data/
 srcs/*.JPG
-srcs/training_results*
+training_results*
 augmented_directory/
 dst_directory/
+test_images/

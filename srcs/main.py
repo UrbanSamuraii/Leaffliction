@@ -1,21 +1,35 @@
-import os
+import re
+from pathlib import Path
 import streamlit as st
 
+ROOT = Path(__file__).resolve().parent.parent
+README = ROOT / "README.md"
 
-def main() -> None:
-    print("Hello from leaffliction!")
-    read_markdown_file()
-
-
-def read_markdown_file():
-    markdown_path = os.path.join(os.path.dirname(__file__), "../README.md")
-    with open(markdown_path, "r") as f:
-        return f.read()
+IMG_PATTERN = re.compile(r'!\[(.*?)\]\((.*?)\)')
 
 
-intro_markdown = read_markdown_file()
-st.markdown(intro_markdown, unsafe_allow_html=True)
+def render_md_with_local_images(md_text: str, base_dir: Path):
+    pos = 0
+    for m in IMG_PATTERN.finditer(md_text):
+        st.markdown(md_text[pos:m.start()], unsafe_allow_html=True)
+
+        alt = m.group(1)
+        src = m.group(2)
+
+        if not src.lower().startswith(("http://", "https://")):
+            img_path = (base_dir / src).resolve()
+            st.image(str(img_path), caption=alt, width="content")
+        else:
+            st.markdown(md_text[m.start():m.end()], unsafe_allow_html=True)
+
+        pos = m.end()
+
+    st.markdown(md_text[pos:], unsafe_allow_html=True)
 
 
-if __name__ == "__main__":
-    main()
+def read_markdown_file(p: Path) -> str:
+    return p.read_text(encoding="utf-8")
+
+
+md = read_markdown_file(README)
+render_md_with_local_images(md, ROOT)
